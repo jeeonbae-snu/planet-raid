@@ -34,6 +34,7 @@
           throw Error('이 브라우저에 저장 공간이 부족하거나 저장이 차단되어 있어요.');
         }
         Object.assign(db, values);
+        if ($('board').classList.contains('onboard')) render();
         renderPresets();
         status(added + '개를 추가했어요.');
       }),

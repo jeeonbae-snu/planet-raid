@@ -98,13 +98,17 @@ function showPicker(container, fresh = false) {
   container.innerHTML =
     '<div class="welcome">' +
     (fresh
-      ? '<h2>어떤 직업으로 시작할까요?</h2><p>가입 없이 바로 시작하세요. 여러 직업을 선택할 수 있고, 시간표는 이 브라우저에 저장돼요.</p>'
+      ? '<h2>어떤 직업으로 시작할까요?</h2><p>가입 없이 여러 직업을 선택하세요. 시간표는 이 브라우저에 저장돼요. <button type="button" class="startRestore">프리셋 가져오기</button></p>'
       : '') +
     groups +
     '</div>' +
     '<div class="pickActions"><span aria-live="polite"></span><button type="button" class="primary finishJobs">' +
     (fresh ? '일정 추가' : '선택 저장') +
     '</button></div>';
+  if (fresh) container.querySelector('.startRestore').onclick = () => {
+    $('openPresets').click();
+    $('presetBackup').open = true;
+  };
   const done = container.querySelector('.finishJobs');
   const update = () => {
     done.disabled = !chosen.size;
