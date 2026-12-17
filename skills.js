@@ -1,0 +1,255 @@
+'use strict';
+// 타깃 1개 기준 예시. 계수, 타수, 공속 적용 전 동작 시간(ms), 쿨타임(초), 공속 고정 순서.
+const SkillCycle = (() => {
+  const presets = {
+    히어로: [
+      ['브랜디쉬', 290, 2, 840],
+      ['패닉', 350, 1, 900],
+    ],
+    팔라딘: [
+      ['블래스트', 340, 2, 810],
+      ['생츄어리', 1400, 1, 1200, 20],
+    ],
+    다크나이트: [
+      ['드래곤 버스터', 170, 3, 990],
+      ['드래곤 쓰레셔', 250, 1, 870],
+    ],
+    '아크메이지(불·독)': [
+      ['페럴라이즈', 120, 2, 780],
+      ['메테오', 620, 1, 2400],
+    ],
+    '아크메이지(썬·콜)': [
+      ['체인 라이트닝', 105, 2, 780],
+      ['블리자드', 600, 1, 2400],
+    ],
+    비숍: [
+      ['엔젤레이', 140, 2, 810],
+      ['제네시스', 670, 1, 2400],
+    ],
+    보우마스터: [
+      ['폭풍의 시', 105, 1, 120, 0, true],
+      ['스트레이프', 120, 4, 720],
+    ],
+    신궁: [
+      ['스나이핑', 1500, 2, 900, 4],
+      ['스트레이프', 120, 4, 900],
+      ['피어싱', 850, 1, 1260],
+    ],
+    나이트로드: [
+      ['트리플 스로우', 150, 3, 720],
+      ['럭키 세븐', 150, 2, 720],
+    ],
+    섀도어: [
+      ['암살', 250, 7, 1560], // 210 × 5 + 350 × 2, 다크 사이트 미사용
+      ['부메랑 스텝', 500, 2, 810, 1],
+      ['새비지 블로우', 80, 6, 720],
+    ],
+    바이퍼: [
+      ['데몰리션', 280, 8, 1560],
+      ['피스트', 190, 6, 1140],
+      ['드래곤 스트라이크', 420, 2, 1050],
+    ],
+    캡틴: [
+      ['배틀쉽 캐논', 385, 4, 750],
+      ['래피드 파이어', 200, 1, 120, 0, true],
+    ],
+    소울마스터: [
+      ['브랜디쉬', 290, 2, 840],
+      ['소울 드라이버', 65, 4, 930],
+    ],
+    플레임위자드: [
+      ['플레임 기어', 80, 1, 900],
+      ['파이어 스트라이크', 140, 1, 750],
+      ['메테오', 500, 1, 2400],
+    ],
+    윈드브레이커: [
+      ['폭풍의 시', 90, 1, 120, 0, true],
+      ['윈드 피어싱', 550, 1, 780],
+    ],
+    나이트워커: [
+      ['트리플 스로우', 140, 3, 720],
+      ['럭키 세븐', 150, 2, 720],
+    ],
+    스트라이커: [
+      ['피스트', 170, 6, 1260],
+      ['샤크 웨이브', 270, 1, 900],
+    ],
+    아란: [
+      ['파이널 블로우', 700, 1, 930],
+      ['트리플 스윙', 250, 2, 750],
+    ],
+    에반: [
+      ['일루전', 95, 4, 1260, 0, true],
+      ['플레임 휠', 100, 2, 1020],
+      ['블레이즈', 210, 1, 840],
+    ],
+  };
+  // [스킬 번호, 이전 예시 계수, 새 예시 계수, 이전 상한, 새 상한]. 다른 입력은 유지한다.
+  const revised = {
+    히어로: [[1, 400, 350]],
+    팔라딘: [[1, 1000, 1400]],
+    '아크메이지(불·독)': [[1, 570, 620, 15, 10]],
+    '아크메이지(썬·콜)': [[1, 570, 600, 15, 10]],
+    비숍: [[1, 600, 670, 15, 10]],
+    캡틴: [[1, 170, 200]],
+    소울마스터: [
+      [0, 260, 290, 3, 4],
+      [1, 180, 65, 7, 6],
+    ],
+    플레임위자드: [
+      [0, 150, 80],
+      [1, 210, 140],
+      [2, 550, 500],
+    ],
+    윈드브레이커: [[0, 100, 90]],
+    나이트워커: [[0, 150, 140]],
+    스트라이커: [[0, 230, 170]],
+    에반: [
+      [0, 80, 95],
+      [2, 310, 210],
+    ],
+  };
+  const additions = {
+    팔라딘: ['어드밴스드 차지', 200, 2, 900],
+    보우마스터: ['애로우 레인', 160, 1, 900],
+    나이트로드: ['어벤져', 215, 1, 840],
+    나이트워커: ['어벤져', 215, 1, 840],
+    캡틴: ['배틀쉽 토르페도', 780, 1, 1080],
+  };
+  const rows = (job) => (additions[job] ? [...presets[job], additions[job]] : presets[job]);
+  function initial(job) {
+    const book = [...rows(job), ['직접 입력 A', 250, 1, 720], ['직접 입력 B', 150, 2, 750]].map(
+      ([, skill, hits, delay, cool = 0, fixed = false]) => ({ skill, hits, delay, cool, fixed }),
+    );
+    return {
+      book,
+      skillRevision: 1,
+      primary: job === '바이퍼' ? 'auto' : ['신궁', '플레임위자드'].includes(job) ? '1' : '0',
+      secondary: job === '신궁' ? '0' : job === '플레임위자드' ? '2' : '1',
+      useSnipe: true,
+      manual: job === '신궁',
+      casts: 4,
+      duration: 120,
+      reuse: 240,
+      crit: 25,
+      cd: 5,
+    };
+  }
+  const labels = (job) => [...rows(job).map((r) => r[0]), '직접 입력 A', '직접 입력 B'];
+  function upgrade(job, r) {
+    if (!r?.book) return;
+    // 스킬을 추가해도 기존 직접 입력 A/B의 설정과 선택을 함께 옮긴다.
+    const index = presets[job].length;
+    if (additions[job] && r.book.length === index + 2) {
+      r.book.splice(index, 0, initial(job).book[index]);
+      for (const k of ['primary', 'secondary']) if (Number(r[k]) >= index) r[k] = String(Number(r[k]) + 1);
+    }
+    if (!r.skillRevision) {
+      for (const [i, old, value, prev, max] of revised[job] || []) {
+        const sk = r.book[i];
+        if (!sk) continue;
+        if (sk.skill === old) sk.skill = value;
+        if (prev && sk.limit === prev) sk.limit = max;
+      }
+      if (job === '플레임위자드' && r.primary === '0' && r.secondary === '1') {
+        r.primary = '1';
+        r.secondary = '2';
+      }
+      r.skillRevision = 1;
+    }
+    if (r.useSnipe === undefined) {
+      if (job === '신궁' && r.primary === '0' && r.secondary === '1') {
+        r.primary = '1';
+        r.secondary = '0';
+      }
+      r.useSnipe = true;
+    }
+  }
+  const snipePair = (job, r) => job === '신궁' && ['1', '2'].includes(r.primary) && r.secondary === '0';
+  // 변신은 지속 시간 비율, 일반 연계는 주력기 1회가 포함된 한 주기를 모델링한다.
+  const boostNames = {
+    히어로: '소드 부스터',
+    팔라딘: '소드 부스터',
+    소울마스터: '소드 부스터',
+    다크나이트: '스피어 부스터',
+    아란: '폴암 부스터',
+    신궁: '크로스보우 부스터',
+    보우마스터: '보우 부스터',
+    윈드브레이커: '보우 부스터',
+    나이트로드: '자벨린 부스터',
+    나이트워커: '자벨린 부스터',
+    섀도어: '대거 부스터',
+    바이퍼: '너클 부스터',
+    스트라이커: '너클 부스터',
+    캡틴: '건 부스터',
+    '아크메이지(불·독)': '매직 부스터',
+    '아크메이지(썬·콜)': '매직 부스터',
+    플레임위자드: '매직 부스터',
+    에반: '매직 부스터',
+  };
+  function speedModel(s, enabled = true) {
+    const name = boostNames[s.job];
+    const magic = !name || name === '매직 부스터';
+    const booster = name && s.self?.booster ? s.self.steps : 0;
+    const wind = enabled && s.buffs.wind && !magic ? s.effects.wind : 0;
+    return { base: s.speed, booster, wind, stage: Math.max(2, s.speed - booster - wind) };
+  }
+  function plan(s, enabled = true) {
+    const r = s.rotation,
+      isViper = s.job === '바이퍼',
+      auto = isViper && r.primary === 'auto';
+    const p = auto ? 0 : Number(r.primary),
+      q = auto ? 1 : Number(r.secondary);
+    const main = r.book[p],
+      sub = r.book[q];
+    const speed = speedModel(s, enabled).stage;
+    const time = (sk) => (sk.fixed ? sk.delay : Math.ceil((sk.delay * (10 + speed)) / 480) * 30);
+    const t = time(main),
+      u = time(sub);
+    // 스나이핑을 쿨마다 한 번 삽입하고, 남은 시간에 끝낼 수 있는 주력기 횟수를 센다.
+    const snipe = snipePair(s.job, r) && r.useSnipe !== false && sub.cool > 0;
+    const [first, fill, start, each] = snipe ? [sub, main, u, t] : [main, sub, t, u];
+    const cycle = Math.max(start, first.cool * 1000);
+    const wait = Math.max(0, cycle - start);
+    const uPeriod = Math.max(each, fill.cool * 1000);
+    const limit =
+      p === q || (snipePair(s.job, r) && !snipe) || wait < each ? 0 : 1 + Math.floor((wait - each) / uPeriod);
+    const count = r.manual ? Math.min(limit, r.casts) : limit;
+    const ratio = auto ? Math.min(1, r.duration / r.reuse) : isViper && p === 0 ? 1 : 0;
+    const mainRate = (1000 / cycle) * (auto ? ratio : 1);
+    const subRate = auto ? ((1 - ratio) * 1000) / uPeriod : Math.min((count * 1000) / cycle, 1000 / uPeriod);
+    return {
+      p,
+      q,
+      main,
+      sub,
+      cycle,
+      limit,
+      count,
+      ratio,
+      auto,
+      snipe,
+      mainRate: snipe ? subRate : mainRate,
+      subRate: snipe ? mainRate : subRate,
+      speed,
+      delay: t,
+      subDelay: u,
+    };
+  }
+  function damage(s, plan, crit, cd) {
+    const viper = s.job === '바이퍼',
+      r = s.rotation;
+    function cast(i, sk) {
+      const transform = viper && i === 0,
+        finalCrit = viper && i === 1 ? 1 : 0;
+      const chance = Math.min(100, crit + (transform ? r.crit : 0)) / 100;
+      const finish = s.job === '섀도어' && i === 0 ? Math.min(2, sk.hits) : 0;
+      const criticalHits =
+        finalCrit + (sk.hits - finalCrit - finish) * chance + finish * Math.min(1, chance + 0.9);
+      return (sk.hits * sk.skill + criticalHits * (cd + (transform ? r.cd : 0))) / 100;
+    }
+    return cast(plan.p, plan.main) * plan.mainRate + cast(plan.q, plan.sub) * plan.subRate;
+  }
+  return { initial, labels, plan, damage, upgrade, snipePair, boostNames, speedModel };
+})();
+if (typeof module !== 'undefined') module.exports = SkillCycle;

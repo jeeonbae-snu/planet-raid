@@ -1,0 +1,615 @@
+/* 분배 계산기 */
+#splitTab svg,
+.spSummary h3 svg {
+  width: 21px;
+  height: 21px;
+}
+#splitPage {
+  max-width: 1240px;
+  padding-bottom: 45px;
+}
+#splitPage .spHead,
+#splitPage .spButtons,
+#splitPage h3,
+.spLine,
+#splitModal .spFoot,
+.spItemTop,
+.spPolicy,
+.spStep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#splitPage .spHead,
+.spLine,
+.spItemTop {
+  justify-content: space-between;
+}
+#splitPage .spHead {
+  flex-wrap: wrap;
+}
+#splitPage > .spHead {
+  margin-bottom: 18px;
+}
+#splitPage h2 {
+  letter-spacing: -0.04em;
+  font-size: 1.45rem;
+}
+#splitPage .spButtons {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#splitPage .spCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 21px 24px;
+  border-radius: 16px;
+  min-width: 0;
+}
+#splitPage .spCard h3 {
+  font-size: 1.1rem;
+}
+#splitPage button {
+  padding: 0 12px;
+}
+#splitPage .spCard .spHead button {
+  min-height: 34px;
+}
+.spLayout {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.62fr) minmax(310px, 1fr);
+  align-items: start;
+}
+.spStack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+#splitPage label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#splitPage label > span,
+.spCols,
+.spCell span {
+  font-size: 0.875rem;
+  color: #b7bfd7;
+}
+#splitPage input,
+#splitPage select {
+  width: 100%;
+  height: 42px;
+  background-color: #111420;
+  min-width: 0;
+  font-size: 1rem;
+}
+#splitPage input {
+  padding: 0 11px;
+}
+#splitPage input::placeholder {
+  color: #828ba4;
+}
+.spNum {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#splitPage .spNote,
+#spCheck,
+.spPolicy,
+.spBreak,
+#spCount {
+  font-size: 0.89rem;
+  line-height: 1.65;
+  color: var(--dim);
+}
+#splitPage .spNote,
+#spCheck {
+  margin-top: 12px;
+}
+#splitPage .spDel {
+  padding: 0;
+  width: 30px;
+  min-width: 30px;
+  height: 36px;
+  min-height: 36px;
+  color: var(--dim);
+  background: transparent;
+  border-color: transparent;
+}
+#splitPage .spDel:hover {
+  background: #f5829a1c;
+  color: #ff91a6;
+}
+.spItem,
+.spCost {
+  margin-top: 14px;
+}
+.spItem + .spItem,
+.spCost + .spCost {
+  border-top: 1px solid var(--border);
+  padding-top: 15px;
+}
+.spSellFields,
+.spCost,
+.spSettings {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+  grid-template-columns: minmax(145px, 1fr) minmax(140px, 1.36fr);
+  margin-top: 9px;
+}
+.spSellFields:has(> label:nth-child(3)) {
+  grid-template-columns: minmax(120px, 1fr) 1.35fr 0.78fr;
+}
+.spCost {
+  grid-template-columns: minmax(95px, 0.87fr) minmax(110px, 1.1fr) minmax(55px, 0.55fr) minmax(
+      145px,
+      1.25fr
+    ) auto;
+}
+.spBreak:not(:empty) {
+  margin-top: 8px;
+  color: #c3cbdf;
+}
+#splitPage .spSummary {
+  border-color: #354a4e;
+  background:
+    radial-gradient(ellipse at top right, #29444585, transparent 66%),
+    linear-gradient(155deg, #1c2730, #191c2a 76%);
+}
+.spSummary .spHead {
+  min-height: 34px;
+}
+.spTotal {
+  padding: 14px 0 17px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #c1cfea22;
+  font-size: 0.94rem;
+  color: #c4d4de;
+}
+.spTotal strong {
+  display: block;
+  color: var(--mint);
+  font-size: clamp(1.65rem, 2.7vw, 2.25rem);
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  margin-top: 4px;
+  letter-spacing: -0.035em;
+}
+.spLine {
+  padding: 5px 0;
+  color: #b8c3d9;
+  font-size: 0.93rem;
+  gap: 8px;
+}
+.spLine b {
+  color: #edf1fe;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.spLine.spOut {
+  padding-top: 14px;
+  margin-top: 8px;
+  border-top: 1px solid #c1cfea22;
+}
+.spSummary .spButtons {
+  margin-top: 17px;
+}
+.spSummary button {
+  flex: 1;
+  min-height: 42px;
+}
+.spPeople {
+  margin-top: 16px;
+}
+.spSettings {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 15px;
+  margin-top: 16px;
+}
+.spStep {
+  justify-content: space-between;
+  min-height: 42px;
+}
+.spStep b {
+  min-width: 44px;
+  text-align: center;
+}
+.spStep button {
+  font-size: 1.15rem;
+}
+.spPolicy {
+  color: #c4b8ff;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+#splitPage .spLink {
+  border: 0;
+  background: transparent;
+  min-height: 28px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: #c3bbff;
+  padding: 0 6px;
+}
+#spMembers {
+  margin-top: 10px;
+}
+.spRow {
+  display: grid;
+  grid-template-columns: minmax(105px, 1.25fr) minmax(62px, 0.52fr) minmax(
+      126px,
+      1.06fr
+    ) 0.98fr 1.18fr 1fr 1.12fr 1.12fr 30px;
+  gap: 10px;
+  padding: 13px 0;
+  align-items: center;
+  border-top: 1px solid #2c3042;
+}
+.spRow > * {
+  min-width: 0;
+}
+.spCols {
+  border: 0;
+  padding: 8px 0;
+}
+.spRowResult {
+  display: contents;
+}
+.spRow label > span,
+.spCell span {
+  display: none;
+}
+.spCell,
+.spCols > span:nth-child(n + 4) {
+  text-align: right;
+}
+.spCell {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.94rem;
+}
+.spCell b {
+  font-weight: 580;
+}
+.spCell small {
+  display: block;
+  color: var(--dim);
+  font-size: 0.82rem;
+}
+.spCell.spSend b {
+  color: #d6ceff;
+  font-weight: 720;
+}
+.spCell.spProfit b,
+.spProof {
+  color: var(--mint);
+}
+.spCell.spNegative b,
+#spCheck .spNegative {
+  color: #ff9fad;
+}
+.spRemainder,
+.spRemainder b {
+  color: #ffcd80;
+}
+.spHeld {
+  color: var(--mint);
+  padding-left: 10px;
+  font-size: 0.94rem;
+  font-weight: 650;
+}
+#spCheck {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  margin-top: 0;
+}
+.spProof {
+  margin-top: 6px;
+}
+#spWarning,
+#spErr {
+  margin: 10px 0 16px;
+  padding: 12px 15px;
+  border-radius: 10px;
+  color: #ffc5ce;
+  background: #462636;
+}
+#spWarning {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+}
+#splitModal {
+  width: min(480px, 95vw);
+}
+#splitModal .spFoot {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+#splitModal .spFoot .primary {
+  flex: 1;
+}
+#splitModal p + button {
+  margin-top: 10px;
+}
+#spText {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+  margin-top: 14px;
+  background: #121520;
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 12px;
+  resize: vertical;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.93rem;
+}
+#spRecordHint {
+  color: var(--mint);
+  font-weight: 700;
+  margin-top: 18px;
+  font-size: 1.2rem;
+}
+@media (max-width: 1190px) {
+  .navbar h1 span {
+    display: none;
+  }
+  .navbar {
+    gap: 22px;
+  }
+  .mainTabs {
+    gap: 12px;
+  }
+  .spLayout {
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+  }
+  #splitPage .spCard {
+    padding: 18px;
+  }
+}
+@media (max-width: 1040px) {
+  .navbar {
+    gap: 15px;
+  }
+  .mainTabs {
+    gap: 7px;
+  }
+  .mainTabs button {
+    padding-inline: 5px;
+  }
+  #personalTools {
+    gap: 7px;
+  }
+  #personalTools button {
+    padding-inline: 10px;
+  }
+  .spCost {
+    grid-template-columns: 1fr 1.4fr 0.7fr 32px;
+  }
+  .spCost label:nth-child(4) {
+    grid-area: 2/1/3/4;
+  }
+  .spCost .spDel {
+    grid-area: 1/4;
+  }
+  .spRow {
+    grid-template-columns: minmax(0, 1fr) 90px minmax(135px, 1fr) 32px;
+    gap: 10px 14px;
+  }
+  .spRowResult {
+    display: grid;
+    grid-column: 1/-1;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 9px;
+    padding: 11px 0 5px;
+  }
+  .spRow .spDel {
+    grid-area: 1/4;
+  }
+  .spCell span {
+    display: block;
+  }
+  .spCell {
+    text-align: left;
+  }
+  .spCols {
+    display: none;
+  }
+  .spHeld {
+    padding-left: 0;
+    text-align: center;
+  }
+  .spRow label > span {
+    display: block;
+  }
+}
+@media (max-width: 965px) {
+  .navbar {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 0;
+    padding-top: 12px;
+  }
+  .mainTabs {
+    width: 100%;
+    order: 3;
+    margin-top: 9px;
+    gap: 8px;
+  }
+  .mainTabs button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+@media (max-width: 800px) {
+  .spLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spSettings {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .spStep {
+    justify-content: center;
+  }
+  .spCost {
+    grid-template-columns: minmax(90px, 1fr) 1.2fr 0.6fr minmax(150px, 1.2fr) 30px;
+  }
+  .spCost label:nth-child(4),
+  .spCost .spDel {
+    grid-area: auto;
+  }
+}
+@media (max-width: 615px) {
+  .spCost {
+    grid-template-columns: 1fr 1fr 26px;
+    gap: 9px;
+  }
+  .spCost label:nth-child(1) {
+    grid-area: 1/1;
+  }
+  .spCost label:nth-child(2) {
+    grid-area: 2/1;
+  }
+  .spCost label:nth-child(3) {
+    grid-area: 2/2;
+  }
+  .spCost label:nth-child(4) {
+    grid-area: 1/2;
+  }
+  .spCost .spDel {
+    grid-area: 1/3;
+  }
+  #splitPage h2 {
+    font-size: 1.2rem;
+  }
+  #splitPage .spCard {
+    padding: 15px;
+  }
+  #splitPage .spHead button {
+    padding: 0 10px;
+    font-size: 0.875rem;
+  }
+  #splitPage .spSummary .spButtons {
+    margin-top: 12px;
+  }
+  .spRow {
+    grid-template-columns: minmax(0, 1fr) minmax(70px, 0.65fr) 30px;
+    gap: 9px;
+  }
+  .spRow label:first-child {
+    grid-column: 1/3;
+  }
+  .spRow .spDel {
+    grid-area: 1/3;
+  }
+  .spRow label:nth-child(2) {
+    grid-area: 2/2/3/4;
+  }
+  .spRow label:nth-child(3),
+  .spHeld {
+    grid-area: 2/1;
+    align-self: end;
+  }
+  .spHeld {
+    text-align: left;
+    line-height: 42px;
+  }
+  .spRowResult {
+    grid-template-columns: 1fr 1fr;
+    padding: 6px 0 0;
+  }
+  .spCell {
+    text-align: right;
+  }
+  .spCell:nth-child(odd) {
+    text-align: left;
+  }
+  .spCell:last-child {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+    border-radius: 8px;
+    background: #78edc00d;
+    padding: 10px;
+  }
+  .spSellFields,
+  .spSellFields:has(> label:nth-child(3)) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .spSellFields label:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .spStep {
+    gap: 6px;
+  }
+  #splitPage .spStep button {
+    padding: 0 9px;
+  }
+  .spLine {
+    font-size: 0.9rem;
+  }
+  #splitPage select {
+    padding-left: 8px;
+    padding-right: 23px;
+    background-position: right 4px center;
+    font-size: 0.92rem;
+  }
+  #splitPage input {
+    padding: 0 8px;
+  }
+  .mainTabs {
+    gap: 4px;
+  }
+  .mainTabs button {
+    font-size: 0.94rem;
+    gap: 5px;
+    padding-inline: 2px;
+  }
+  .mainTabs button:nth-child(2) {
+    flex: 0.72;
+  }
+  .mainTabs button:nth-child(3) {
+    flex: 1.24;
+  }
+}
+@media (max-width: 390px) {
+  #splitPage .spCard {
+    padding: 13px;
+  }
+  #splitPage .spButtons {
+    gap: 6px;
+  }
+  #splitPage .spHead button {
+    padding: 0 8px;
+  }
+  #splitPage .spDel {
+    min-width: 26px;
+    width: 26px;
+  }
+  .spStep {
+    gap: 4px;
+  }
+  .spCost {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 24px;
+    gap: 6px;
+  }
+  #splitPage .spCost select {
+    font-size: 0.875rem;
+  }
+  .mainTabs button {
+    font-size: 0.875rem;
+  }
+  #splitModal {
+    padding: 15px;
+  }
+}

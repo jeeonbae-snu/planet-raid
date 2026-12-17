@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta name="raid-host" content="pages" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src https://planet-raid-planner.blondpangolin17.chatgpt.site" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101119" />
+    <title>Planet Raid · 메이플 플래닛 보스 시간표</title>
+    <link rel="icon" href="planet.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="party.css" />
+    <link rel="stylesheet" href="split.css" />
+    <link rel="stylesheet" href="weapon.css" />
+    <script src="raids.js" defer></script>
+    <script src="schedule.js" defer></script>
+    <script src="art.js" defer></script>
+    <script src="move.js" defer></script>
+    <script src="rewards.js" defer></script>
+    <script src="ledger.js" defer></script>
+    <script src="access.js" defer></script>
+    <script src="preset-data.js" defer></script>
+    <script src="presets.js" defer></script>
+    <script src="app.js" defer></script>
+    <script src="split.js" defer></script>
+    <script src="calculator.js" defer></script>
+    <script src="skills.js" defer></script>
+    <script src="ability.js" defer></script>
+    <script src="potential.js" defer></script>
+    <script src="dps.js" defer></script>
+    <script src="weapon.js" defer></script>
+    <script src="party.js" defer></script>
+    <script src="backup.js" defer></script>
+  </head>
+  <body>
+    <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-bell" viewBox="0 0 24 24">
+        <path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4M12 2v1" />
+      </symbol>
+      <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+      <symbol id="i-cal" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="16" rx="3" />
+        <path d="M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m3 0h1m-9 3h1m3 0h1" />
+      </symbol>
+      <symbol id="i-list" viewBox="0 0 24 24">
+        <path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18" /></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21c0-8 16-8 16 0" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </symbol>
+      <symbol id="i-dps" viewBox="0 0 24 24">
+        <path d="M3 19h18M5 15v-4m5 4V8m5 7v-3m5 3V6M3 7l6-4 6 5 6-6" />
+      </symbol>
+      <symbol id="i-weapon" viewBox="0 0 24 24">
+        <path d="m8 13 10-10 3-.5-.5 4L11 16M5 11l8 8M8 16l-4 4m-2-2 4 4M6 2v6M3 5h6" />
+      </symbol>
+      <symbol id="i-party" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3.3" />
+        <path d="M2 20c0-8 14-8 14 0M16 5a3.5 3.5 0 0 1 0 6.7M17 15c3 0 5 2 5 5" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6" /></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 16v4h16v-4" /></symbol>
+      <symbol id="i-bookmark" viewBox="0 0 24 24">
+        <path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z" />
+      </symbol>
+      <symbol id="i-coin" viewBox="0 0 22 22">
+        <g stroke="none" shape-rendering="crispEdges">
+          <path fill="#b6711b" d="M7 1h8v2h4v4h2v9h-2v3h-4v2H7v-2H3v-3H1V7h2V3h4z" />
+          <path fill="#ffcd51" d="M7 1h8v2h4v4h2v7h-2v3h-4v2H7v-2H3v-3H1V7h2V3h4z" />
+          <path fill="#e69622" d="M8 4h6v2h3v8h-3v2H8v-2H5V6h3z" />
+          <path fill="#ffef95" d="M7 2h7v2H7zm-3 2h3v3H4zm6 2h2v2h2v4h-2v2h-2v-2H8V8h2z" />
+        </g>
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap navbar">
+        <h1><img src="planet.svg" alt="" width="36" height="36" />Planet Raid<span>보스 시간표</span></h1>
+        <nav class="mainTabs" aria-label="주 메뉴">
+          <button id="personalTab" type="button" aria-pressed="true" aria-controls="personalPage">
+            <svg><use href="#i-cal" /></svg>내 시간표
+          </button>
+          <button id="partyTab" type="button" aria-pressed="false" aria-controls="partyPage">
+            <svg><use href="#i-party" /></svg>공대
+          </button>
+          <button id="splitTab" type="button" aria-pressed="false" aria-controls="splitPage">
+            <svg aria-hidden="true"><use href="#i-coin" /></svg>분배 계산기
+          </button>
+          <button id="weaponTab" type="button" aria-pressed="false" aria-controls="weaponPage">
+            <svg aria-hidden="true"><use href="#i-weapon" /></svg>무기 잠재
+          </button>
+          <button id="dpsTab" type="button" aria-pressed="false" aria-controls="dpsPage">
+            <svg aria-hidden="true"><use href="#i-dps" /></svg>주력기 DPS
+          </button>
+        </nav>
+        <div class="controls" id="personalTools">
+          <button id="manageJobs" type="button" aria-label="내 직업 관리" title="내 직업 관리">
+            <svg><use href="#i-user" /></svg><span>내 직업</span>
+          </button>
+          <button id="notices" aria-label="알림 설정">
+            <svg><use href="#i-bell" /></svg><span>알림 설정</span>
+          </button>
+          <button class="primary" id="new">
+            <svg><use href="#i-add" /></svg>일정 추가
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="personalPage">
+      <div id="warning" role="alert" hidden>브라우저 저장이 차단되어 변경 사항이 이 창에서만 유지됩니다.</div>
+      <section id="hero" aria-label="다가오는 레이드">
+        <canvas id="scene" aria-hidden="true"></canvas>
+        <div class="upcoming">
+          <div class="status" id="status"></div>
+          <div class="heroName" id="nextName"></div>
+          <div class="when" id="nextDate"></div>
+        </div>
+        <div id="remaining">
+          <span id="clockLabel">시작까지</span>
+          <div id="clock" role="timer"></div>
+        </div>
+      </section>
+      <section aria-label="주간 일정">
+        <div class="toolbar">
+          <div class="dateNav">
+            <button class="square" id="prev" aria-label="이전 주">
+              <svg><use href="#i-left" /></svg>
+            </button>
+            <h2 id="range"></h2>
+            <button class="square" id="next" aria-label="다음 주">
+              <svg><use href="#i-right" /></svg>
+            </button>
+            <button id="today">이번 주</button>
+            <button id="openPresets" aria-label="프리셋" type="button">
+              <svg><use href="#i-bookmark" /></svg>프리셋
+            </button>
+          </div>
+          <div class="filters">
+            <label class="filter"
+              ><svg><use href="#i-user" /></svg
+              ><select id="jobFilter" aria-label="직업 필터"></select
+            ></label>
+            <div class="switch">
+              <button id="gridView" aria-label="주간 시간표">
+                <svg><use href="#i-cal" /></svg>주간
+              </button>
+              <button id="listView" aria-label="일정 목록">
+                <svg><use href="#i-list" /></svg>목록
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="earnings">
+          <div class="earnValue">
+            <svg aria-hidden="true"><use href="#i-coin" /></svg>
+            <div>
+              <div class="earnCaption">
+                <span id="earnLabel">이번 주 수입</span><span id="earnCount"></span>
+              </div>
+              <div class="earnAmount" aria-live="polite"><strong id="weekAmount">0</strong> 메소</div>
+            </div>
+          </div>
+          <span id="jobIncome" hidden></span>
+          <button type="button" id="openLedger">보상 기록</button>
+        </div>
+        <div class="summary">
+          <div id="summary"></div>
+          <div id="clearCount"></div>
+        </div>
+        <div id="moveBar" hidden>
+          <span id="moveHint"></span>
+          <button id="expand" type="button">하루 전체 보기</button>
+        </div>
+        <div id="board"></div>
+        <div class="footnote">
+          <span>한국 시간 (KST) · 24:30은 다음 날 00:30</span><span>이 브라우저에 자동 저장</span>
+        </div>
+      </section>
+    </main>
+    <main class="wrap" id="partyPage" hidden>
+      <section id="partyBody" aria-label="공대원 스펙 관리"></section>
+      <div id="partyError" role="alert" hidden></div>
+    </main>
+    <dialog id="partyModal" aria-labelledby="partyModalTitle"></dialog>
+    <main class="wrap combatPage" id="weaponPage" hidden></main>
+    <main class="wrap combatPage" id="dpsPage" hidden></main>
+    <main class="wrap" id="splitPage" hidden>
+      <div class="spHead">
+        <h2>분배 계산기</h2>
+        <div class="spButtons">
+          <button type="button" data-sp="fees">수수료 설정</button>
+          <button type="button" data-sp="reset">초기화</button>
+        </div>
+      </div>
+      <div id="spWarning" hidden role="alert"></div>
+      <div class="spLayout">
+        <div class="spStack">
+          <section class="spCard" aria-label="판매 내역">
+            <div class="spHead">
+              <h3>판매 내역</h3>
+              <button data-sp="item">
+                <svg><use href="#i-add" /></svg>아이템 추가
+              </button>
+            </div>
+            <div id="spItems"></div>
+            <p class="spNote">수수료를 뗀 뒤 받은 메소는 ‘실수령액’으로 입력하세요.</p>
+          </section>
+          <section class="spCard" aria-label="가위값과 기타 비용">
+            <div class="spHead">
+              <h3>가위값 · 기타 비용</h3>
+              <button data-sp="cost">
+                <svg><use href="#i-add" /></svg>비용 추가
+              </button>
+            </div>
+            <div id="spCosts"></div>
+            <p class="spNote">먼저 낸 사람을 고르면 해당 공대원에게 비용을 돌려줍니다.</p>
+          </section>
+        </div>
+        <aside class="spCard spSummary" aria-label="정산 요약">
+          <div class="spHead">
+            <h3>
+              <svg><use href="#i-coin" /></svg>정산 요약
+            </h3>
+            <span id="spCount"></span>
+          </div>
+          <div id="spSummary" aria-live="polite"></div>
+          <div class="spButtons">
+            <button data-sp="copy">결과 복사</button>
+            <button class="primary" data-sp="reward">내 수입 기록</button>
+          </div>
+        </aside>
+      </div>
+      <section class="spCard spPeople" aria-label="분배 설정">
+        <div class="spHead">
+          <h3>공대원별 분배</h3>
+          <div class="spButtons">
+            <button data-sp="import">공대 불러오기</button>
+            <button data-sp="person">
+              <svg><use href="#i-add" /></svg>인원 추가
+            </button>
+          </div>
+        </div>
+        <div id="spControls"></div>
+        <div id="spMembers"></div>
+        <div id="spCheck"></div>
+      </section>
+      <p class="spNote" id="spStorage">정산 내역은 이 브라우저에만 자동 저장됩니다.</p>
+    </main>
+    <dialog id="splitModal" aria-labelledby="splitTitle"></dialog>
+    <dialog id="rosterBox" aria-labelledby="rosterTitle">
+      <div class="dialogHead">
+        <h2 id="rosterTitle">내 직업 관리</h2>
+        <button type="button" class="close" aria-label="닫기">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <p>자주 하는 직업을 선택하세요. 선택을 해제해도 기존 일정과 보상은 남습니다.</p>
+      <div id="rosterPicker"></div>
+    </dialog>
+    <dialog id="ledgerBox" aria-labelledby="ledgerTitle">
+      <div class="dialogHead">
+        <h2 id="ledgerTitle">주간 보상</h2>
+        <button type="button" class="close" aria-label="닫기">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="ledgerTotal"><span id="ledgerRange"></span><strong id="ledgerAmount"></strong></div>
+      <div id="ledgerTools">
+        <span id="ledgerCount"></span><button type="button" id="extraReward">일정 없이 기록</button>
+      </div>
+      <div id="records"></div>
+    </dialog>
+    <dialog id="rewardBox" aria-labelledby="rewardTitle">
+      <form id="rewardForm">
+        <div class="dialogHead">
+          <h2 id="rewardTitle">보상 기록</h2>
+          <button type="button" class="close" aria-label="닫기">
+            <svg><use href="#i-close" /></svg>
+          </button>
+        </div>
+        <div id="rewardContext"></div>
+        <div id="freeReward" hidden>
+          <div class="pair choices">
+            <label>직업<select id="rewardJob"></select></label>
+            <label>보스<select id="rewardBoss"></select></label>
+          </div>
+          <label>받은 날<select id="rewardDay"></select></label>
+        </div>
+        <label
+          >받은 메소
+          <input
+            type="text"
+            id="meso"
+            placeholder="0"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="26"
+            aria-describedby="amountHint"
+          />
+        </label>
+        <div class="addMoney">
+          <button type="button" data-plus="1000000">+100만</button
+          ><button type="button" data-plus="10000000">+1,000만</button
+          ><button type="button" data-plus="100000000">+1억</button
+          ><button type="button" id="zero">0으로</button>
+        </div>
+        <p id="amountHint" aria-live="polite"></p>
+        <label
+          >아이템 메모 (선택)<input
+            id="loot"
+            type="text"
+            maxlength="200"
+            placeholder="획득한 아이템, 수량 등"
+        /></label>
+        <p id="rewardHelp" class="small"></p>
+        <div class="actions">
+          <button id="removeReward" class="danger" type="button">기록 삭제</button>
+          <button type="submit" id="saveReward" class="primary">보상 저장</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="removeIncomeBox" aria-labelledby="removeIncomeTitle">
+      <div class="dialogHead"><h2 id="removeIncomeTitle">보상 기록 삭제</h2></div>
+      <p id="removeIncomeText"></p>
+      <div class="actions">
+        <button class="close" type="button">취소</button
+        ><button class="danger" type="button" id="confirmRemoveIncome">삭제하기</button>
+      </div>
+    </dialog>
+    <dialog id="presetsBox" aria-labelledby="presetTitle">
+      <div class="dialogHead">
+        <h2 id="presetTitle">내 프리셋</h2>
+        <button class="close" type="button" aria-label="닫기">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <div class="presetTabs">
+        <button id="weekTab" type="button" aria-pressed="true">주간 시간표</button>
+        <button id="timeTab" type="button" aria-pressed="false">시간대</button>
+      </div>
+      <section id="weekPanel">
+        <form id="saveWeekForm">
+          <label for="weekName" id="sourceLabel"></label>
+          <div class="savePresetRow">
+            <input
+              id="weekName"
+              placeholder="예) 본캐 주간 루틴"
+              maxlength="32"
+              autocomplete="off"
+              required
+            />
+            <button type="submit" id="saveWeek" class="primary">저장</button>
+          </div>
+        </form>
+        <p class="small" id="weekInfo"></p>
+        <div id="savedWeeks"></div>
+      </section>
+      <section id="timePanel" hidden>
+        <p>일정 추가에서 시간대를 저장하세요. 기본 시간대는 다음에 새 일정을 열 때 자동으로 채워집니다.</p>
+        <div id="savedTimes"></div>
+      </section>
+      <details id="presetBackup">
+        <summary>프리셋 백업 · 다른 기기로 옮기기</summary>
+        <p class="small">주간 시간표의 메모와 시간대를 포함해요. 기존 일정과 클리어·보상 기록은 유지됩니다.</p>
+        <div class="backupActions"><button type="button" id="saveFile">파일로 저장</button><button type="button" id="loadFile">파일 불러오기</button></div>
+        <input id="presetFile" type="file" accept=".json,application/json" hidden />
+        <div id="presetAccount" hidden></div>
+      </details>
+      <p id="presetStatus" role="status"></p>
+    </dialog>
+    <dialog id="presetConfirm" aria-labelledby="presetConfirmTitle">
+      <div class="dialogHead"><h2 id="presetConfirmTitle"></h2></div>
+      <p id="presetDetails"></p>
+      <div id="previewSlots"></div>
+      <p id="presetNote"></p>
+      <div class="actions">
+        <button type="button" class="close">취소</button>
+        <button id="confirmPreset" class="primary" type="button">적용</button>
+      </div>
+    </dialog>
+    <dialog id="editor" aria-labelledby="editTitle">
+      <form id="editForm">
+        <div class="dialogHead">
+          <h2 id="editTitle">일정 추가</h2>
+          <button class="close" type="button" aria-label="닫기">
+            <svg><use href="#i-close" /></svg>
+          </button>
+        </div>
+        <p id="previousTime" hidden></p>
+        <div class="pair choices">
+          <label>직업<select id="job" required></select></label>
+          <label>보스<select id="boss" required></select></label>
+        </div>
+        <label>시작 요일<select id="day"></select></label>
+        <div class="pair clocks">
+          <div role="group" aria-labelledby="startLabel">
+            <div id="startLabel">시작 시각</div>
+            <div class="timeParts">
+              <select id="startH" aria-label="시작 시"></select
+              ><span>:</span>
+              <select id="startM" aria-label="시작 분"></select>
+            </div>
+          </div>
+          <div role="group" aria-labelledby="endLabel">
+            <div id="endLabel">종료 시각</div>
+            <div class="timeParts">
+              <select id="endH" aria-label="종료 시"></select
+              ><span>:</span>
+              <select id="endM" aria-label="종료 분"></select>
+            </div>
+          </div>
+        </div>
+        <div class="durationLine">
+          <p id="duration" aria-live="polite"></p>
+          <button type="button" id="oneHour">1시간으로</button>
+        </div>
+        <div class="savedTimeRow">
+          <select id="chooseTime" aria-label="저장한 시간대"></select>
+          <button type="button" id="saveTime">
+            <svg><use href="#i-bookmark" /></svg><span>시간 저장</span>
+          </button>
+        </div>
+        <p id="timeStatus" role="status"></p>
+        <label>메모<input id="memo" placeholder="채널, 집합 장소 등" maxlength="90" /></label>
+        <label
+          >적용 범위<select id="repeat">
+            <option value="once">이번 주만</option>
+            <option value="weekly">매주 반복</option>
+          </select></label
+        >
+        <p id="conflict" role="status"></p>
+        <div class="actions">
+          <button class="danger" type="button" id="remove">삭제</button
+          ><button class="primary" id="save" type="submit">저장</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="deleteBox" aria-labelledby="deleteTitle">
+      <div class="dialogHead"><h2 id="deleteTitle">일정 삭제</h2></div>
+      <p id="deleteDesc"></p>
+      <div class="actions">
+        <button type="button" class="close">취소</button
+        ><button class="danger" type="button" id="deleteYes">삭제하기</button>
+      </div>
+    </dialog>
+    <dialog id="notificationBox" aria-labelledby="notifTitle">
+      <div class="dialogHead">
+        <h2 id="notifTitle">레이드 알림</h2>
+        <button class="close" type="button" aria-label="닫기">
+          <svg><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <label class="checkrow"><input type="checkbox" id="localAlarm" />페이지가 열려 있을 때 화면 알림</label>
+      <label
+        >미리 알림<select id="lead">
+          <option value="0">시작할 때만</option>
+          <option value="5">5분 전과 시작할 때</option>
+          <option value="10">10분 전과 시작할 때</option>
+          <option value="15">15분 전과 시작할 때</option>
+          <option value="30">30분 전과 시작할 때</option>
+        </select></label
+      >
+      <button class="primary full" id="alarmSave">알림 설정 저장</button>
+      <hr />
+      <h3>휴대폰 캘린더에 추가</h3>
+      <p>
+        아래 파일을 캘린더 앱으로 가져오면 페이지를 닫아도 알림을 받을 수 있어요. 앱에 따라 알림 설정을 다시
+        확인해 주세요.
+      </p>
+      <label
+        >내보낼 일정<select id="weeks">
+          <option value="1">선택한 한 주</option>
+          <option value="4">선택한 주부터 4주</option>
+          <option value="12">선택한 주부터 12주</option>
+        </select></label
+      >
+      <p id="exportInfo"></p>
+      <button class="full" type="button" id="download">
+        <svg><use href="#i-download" /></svg>캘린더 파일 받기 (.ics)
+      </button>
+      <p class="small">가져온 일정은 이후 시간표 수정 사항과 자동 동기화되지 않습니다.</p>
+    </dialog>
+    <div id="toast" hidden role="status">
+      <span></span
+      ><button aria-label="알림 닫기">
+        <svg><use href="#i-close" /></svg>
+      </button>
+    </div>
+  </body>
+</html>

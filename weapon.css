@@ -1,0 +1,1139 @@
+/* 무기 잠재 */
+@media (max-width: 1470px) {
+  .navbar {
+    gap: 22px;
+  }
+  .navbar h1 span {
+    display: none;
+  }
+  .mainTabs {
+    gap: 12px;
+  }
+}
+@media (max-width: 1250px) {
+  .navbar {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 0;
+    padding-top: 12px;
+  }
+  .mainTabs {
+    width: 100%;
+    order: 3;
+    margin-top: 9px;
+    gap: 8px;
+  }
+  .mainTabs button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+@media (max-width: 705px) {
+  .mainTabs {
+    gap: 4px;
+  }
+  .mainTabs button svg {
+    display: none;
+  }
+  .mainTabs button {
+    padding-inline: 0;
+    min-width: 0;
+  }
+  .mainTabs button:nth-child(4) {
+    flex: 1.07;
+  }
+}
+:is(#weaponPage, #dpsPage) {
+  max-width: 1240px;
+  letter-spacing: -0.025em;
+  padding-bottom: 56px;
+  --light: #c9d0e7;
+  --iris: #b7a3ff;
+}
+:is(#weaponPage, #dpsPage) h2 {
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
+}
+.wpHeader,
+.wpRow,
+.wpShort,
+.wpBox h3,
+.wpChange,
+.wpLineTitle,
+.wpQuick,
+.wpSharp,
+#wpPager,
+.wpTags,
+.wpDefense {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wpHeader,
+.wpRow,
+.wpLineTitle,
+.wpChange {
+  justify-content: space-between;
+}
+.wpHeader {
+  flex-wrap: wrap;
+}
+#wpStorage,
+#wpCounts,
+.wpNote,
+.wpHelp p,
+#wpCount,
+#wpTotal {
+  font-size: 0.89rem;
+  line-height: 1.58;
+  color: var(--dim);
+}
+#wpBosses {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 9px;
+  margin: 18px 0;
+}
+#wpBosses button {
+  height: 68px;
+  gap: 12px;
+  background: #191b28;
+  border: 1px solid var(--border);
+  font-size: 1rem;
+  padding: 0 5px;
+}
+#wpBosses .sprite {
+  width: 35px;
+  height: 35px;
+  filter: drop-shadow(0 3px 4px #0003);
+}
+#wpBosses span {
+  display: grid;
+  text-align: left;
+  gap: 2px;
+}
+#wpBosses small {
+  font-size: 0.8rem;
+  color: var(--dim);
+  font-weight: 500;
+}
+:is(#weaponPage, #dpsPage) button[aria-pressed='true'],
+#wpBosses button[aria-pressed='true'] {
+  color: var(--mint);
+  border-color: #5bcaa1;
+  background: #1a3533;
+}
+#wpBosses button[aria-pressed='true'] small {
+  color: var(--mint);
+}
+#wpBosses button:hover {
+  border-color: #6bc5ac;
+}
+.wpLayout {
+  display: grid;
+  grid-template-columns: minmax(355px, 0.84fr) minmax(0, 1.35fr);
+  gap: 18px;
+}
+.wpStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.wpBox {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 21px;
+  min-width: 0;
+}
+:is(#weaponPage, #dpsPage) .wpBox button {
+  font-size: 0.875rem;
+  padding: 0 11px;
+  min-height: 34px;
+}
+.wpBox h3 svg:not(.sprite) {
+  color: var(--mint);
+  width: 21px;
+  height: 21px;
+}
+.wpBox .emblem {
+  height: 26px;
+  width: 26px;
+}
+.wpFields,
+.wpPair,
+.wpOptions,
+.wpFilters,
+.wpNumbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 13px;
+}
+.wpPair,
+.wpNumbers {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:is(#weaponPage, #dpsPage) :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  color: var(--text);
+  font-size: 1rem;
+  padding-left: 11px;
+}
+:is(#weaponPage, #dpsPage) input[type='number'] {
+  appearance: textfield;
+}
+:is(#weaponPage, #dpsPage) input::-webkit-inner-spin-button {
+  appearance: none;
+}
+:is(#weaponPage, #dpsPage) input:invalid {
+  border-color: #ff98ad;
+}
+:is(#weaponPage, #dpsPage) label {
+  display: grid;
+  gap: 6px;
+  color: var(--light);
+  font-size: 0.9rem;
+  min-width: 0;
+}
+.wpNote {
+  margin-top: 10px;
+}
+.wpRule {
+  height: 1px;
+  background: var(--border);
+  margin: 18px 0 15px;
+}
+#wpTotal,
+.wpUp,
+.wpHelp a {
+  color: var(--mint);
+}
+.wpDetails {
+  margin-top: 15px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+:is(#weaponPage, #dpsPage) summary {
+  cursor: pointer;
+  font-size: 0.94rem;
+  color: var(--light);
+  font-weight: 600;
+}
+.wpSharp {
+  gap: 6px;
+  margin: 15px 0;
+}
+.wpSharp button {
+  flex: 1;
+}
+.wpShort {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wpChecks {
+  display: flex;
+  gap: 13px;
+  flex-wrap: wrap;
+}
+:is(#weaponPage, #dpsPage) label.wpToggle {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: 0.94rem;
+}
+.wpDetails label.wpToggle {
+  margin-top: 12px;
+}
+.wpToggle input {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--mint);
+}
+.wpToggle:has(:checked) {
+  color: var(--mint);
+}
+.wpToggle:has(:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+.wpCompare {
+  background: linear-gradient(120deg, #20223a 0, #191b29 47%, #181a25 100%);
+  border-color: #343750;
+}
+#wpTarget {
+  scroll-margin-top: 15px;
+}
+#wpTarget h3 {
+  font-size: 1.14rem;
+}
+#wpTarget .sprite {
+  width: 31px;
+  height: 31px;
+}
+#wpTarget .wpShort {
+  margin-top: 8px;
+}
+.wpDefense {
+  font-size: 0.94rem;
+  color: var(--light);
+  gap: 5px;
+  white-space: nowrap;
+}
+:is(#weaponPage, #dpsPage) #wpDef {
+  width: 60px;
+  min-height: 33px;
+  text-align: center;
+  padding: 0;
+}
+.wpChange {
+  padding: 17px 0 5px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.wpChange small,
+.wpMini,
+.wpNumbers small {
+  font-size: 0.89rem;
+  line-height: 1.6;
+  color: var(--light);
+}
+.wpMini {
+  display: grid;
+  gap: 5px;
+  text-align: right;
+}
+.wpMini b {
+  margin-left: 6px;
+}
+.wpChange strong {
+  display: block;
+  font-size: clamp(1.9rem, 3vw, 2.5rem);
+  letter-spacing: -0.04em;
+  line-height: 1.12;
+}
+.wpNumbers > div {
+  display: grid;
+  gap: 5px;
+  padding: 13px 16px;
+  background: #11131fa8;
+  border-radius: 10px;
+  border: 1px solid #30344a;
+}
+.wpNumbers span {
+  font-size: 0.94rem;
+}
+.wpNumbers strong {
+  font-size: 1.17rem;
+}
+.wpNumbers small {
+  color: var(--dim);
+  font-size: 0.86rem;
+}
+.wpDown,
+#wpError {
+  color: #ff99ad;
+}
+#wpError {
+  margin-top: 16px;
+}
+:is(#weaponPage, #dpsPage) .wpRow label {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+:is(#weaponPage, #dpsPage) .wpRow label select {
+  min-height: 34px;
+  width: 106px;
+  font-size: 0.94rem;
+}
+.wpLine {
+  margin-top: 11px;
+}
+.wpLineTitle {
+  font-size: 0.93rem;
+}
+:is(#weaponPage, #dpsPage) .wpLineTitle button {
+  background: none;
+  color: var(--mint);
+  min-height: 26px;
+  border: none;
+  padding: 0 4px;
+}
+.wpOptions {
+  margin-top: 5px;
+}
+:is(#weaponPage, #dpsPage) :is(.wpOptions select, .wpTag) {
+  font-size: 0.93rem;
+  color: var(--grade, var(--text));
+}
+.wpU {
+  --grade: #ffcc71;
+}
+.wpE {
+  --grade: #c3aeff;
+}
+.wpR {
+  --grade: #95caff;
+}
+.wpN {
+  --grade: #cbd3e2;
+}
+.wpOptions option,
+.wpOptions optgroup {
+  color: var(--text);
+}
+.wpOptions select {
+  background-color: #141620;
+}
+#wpNotice:empty {
+  display: none;
+}
+#wpNotice {
+  color: var(--mint);
+}
+.wpFilters {
+  grid-template-columns: 1fr 165px;
+}
+#wpSearch {
+  padding-right: 10px;
+}
+.wpQuick {
+  margin: 12px 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+:is(#weaponPage, #dpsPage) .wpQuick button {
+  border-radius: 20px;
+  min-height: 32px;
+  font-weight: 500;
+}
+:is(#weaponPage, #dpsPage) #wpRank button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 38px 57px 1fr auto;
+  gap: 10px;
+  text-align: left;
+  white-space: normal;
+  min-height: 51px;
+  padding: 9px 8px;
+  border: 1px solid transparent;
+  border-top-color: var(--border);
+  border-radius: 0;
+  background: none;
+  font-size: 0.94rem;
+}
+:is(#weaponPage, #dpsPage) #wpRank button:hover,
+:is(#weaponPage, #dpsPage) #wpRank button[aria-pressed='true'] {
+  background: #232739;
+  border-radius: 7px;
+  color: var(--text);
+}
+:is(#weaponPage, #dpsPage) #wpRank button[aria-pressed='true'] {
+  border-color: #519b85;
+  background: #1b322f;
+}
+.wpCode {
+  font-weight: 700;
+}
+.wpTags {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.wpNo {
+  color: var(--dim);
+  text-align: center;
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+.wpTag {
+  white-space: nowrap;
+  background: #10121b9c;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-weight: 500;
+}
+.wpEmpty {
+  color: var(--dim);
+  text-align: center;
+  padding: 20px;
+}
+#wpPager {
+  justify-content: center;
+  gap: 16px;
+  color: var(--light);
+  font-size: 0.9rem;
+  margin: 10px auto 14px;
+}
+#wpCounts {
+  padding-top: 8px;
+}
+.wpHelp {
+  margin-top: 16px;
+}
+.wpHelp p {
+  margin-top: 13px;
+  line-height: 1.7;
+}
+@media (max-width: 1120px) {
+  .wpBox {
+    padding: 16px;
+  }
+  .wpLayout {
+    gap: 12px;
+  }
+  #wpBosses button {
+    font-size: 0.88rem;
+    gap: 6px;
+  }
+  #wpBosses .sprite {
+    width: 25px;
+    height: 25px;
+  }
+  .wpNumbers > div {
+    padding: 11px;
+  }
+  .wpTag {
+    padding: 5px;
+  }
+  :is(#weaponPage, #dpsPage) #wpRank button {
+    grid-template-columns: 34px 51px 1fr auto;
+    gap: 6px;
+    padding-inline: 4px;
+  }
+  :is(#weaponPage, #dpsPage) .wpTag {
+    font-size: 0.87rem;
+  }
+}
+@media (max-width: 960px) {
+  #wpBosses {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #wpBosses button {
+    height: 55px;
+  }
+  .wpLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+  :is(#weaponPage, #dpsPage) {
+    max-width: 740px;
+  }
+  .wpStack {
+    gap: 15px;
+  }
+  .wpBox {
+    padding: 18px;
+  }
+}
+@media (max-width: 620px) {
+  :is(#weaponPage, #dpsPage) h2 {
+    font-size: 1.29rem;
+  }
+  .wpBox {
+    padding: 14px;
+    border-radius: 12px;
+  }
+  #wpBosses {
+    gap: 6px;
+    margin: 12px 0;
+  }
+  #wpBosses button {
+    gap: 5px;
+    font-size: 0.9rem;
+    height: 52px;
+  }
+  #wpBosses .sprite {
+    width: 23px;
+    height: 23px;
+  }
+  #wpBosses small {
+    font-size: 0.76rem;
+  }
+  .wpChange {
+    padding-top: 12px;
+  }
+  .wpMini {
+    text-align: left;
+    gap: 3px;
+  }
+  .wpFields,
+  .wpOptions {
+    gap: 7px;
+  }
+  :is(#weaponPage, #dpsPage) .wpOptions select {
+    font-size: 0.89rem;
+    padding-left: 6px;
+    padding-right: 20px;
+    background-position: right 3px center;
+    background-size: 15px;
+  }
+  .wpNumbers > div {
+    padding: 10px;
+  }
+  .wpNumbers span,
+  .wpNumbers small {
+    font-size: 0.875rem;
+  }
+  :is(#weaponPage, #dpsPage) #wpRank button {
+    grid-template-columns: 34px 1fr auto;
+    gap: 8px;
+    padding: 10px 5px;
+  }
+  .wpTags {
+    grid-column: 2/4;
+    grid-row: 2;
+  }
+  .wpFilters {
+    grid-template-columns: minmax(0, 1fr) 142px;
+    gap: 6px;
+  }
+  :is(#weaponPage, #dpsPage) #wpGradeCount {
+    font-size: 0.9rem;
+  }
+  :is(#weaponPage, #dpsPage) .wpBox button {
+    padding-inline: 9px;
+  }
+  :is(#weaponPage, #dpsPage) .wpQuick button {
+    padding-inline: 8px;
+  }
+  .wpRow {
+    flex-wrap: wrap;
+  }
+  .wpBox h3 {
+    font-size: 1rem;
+  }
+  .wpHeader {
+    gap: 4px;
+  }
+}
+@media (max-width: 410px) {
+  .wpBox {
+    padding: 12px;
+  }
+  #wpBosses button {
+    gap: 3px;
+  }
+  #wpBosses .sprite {
+    width: 20px;
+    height: 20px;
+  }
+  :is(#weaponPage, #dpsPage) .wpFields label {
+    font-size: 0.875rem;
+  }
+  :is(#weaponPage, #dpsPage) .wpOptions {
+    grid-template-columns: 1fr;
+  }
+  :is(#weaponPage, #dpsPage) .wpOptions select {
+    padding-left: 12px;
+    font-size: 1rem;
+  }
+  #wpLines {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .wpLineTitle {
+    font-size: 0.875rem;
+    gap: 2px;
+  }
+  :is(#weaponPage, #dpsPage) .wpLineTitle button {
+    padding: 0;
+  }
+  .wpMini {
+    font-size: 0.87rem;
+  }
+  :is(#weaponPage, #dpsPage) .wpQuick button {
+    padding-inline: 6px;
+  }
+  :is(#weaponPage, #dpsPage) #wpRank button {
+    grid-template-columns: 24px 1fr auto;
+  }
+  .wpTags {
+    grid-column: 1/4;
+  }
+}
+@media (max-width: 360px) {
+  .wpFields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wpFilters {
+    grid-template-columns: 1fr;
+  }
+  .wpLineTitle {
+    flex-wrap: wrap;
+  }
+  #wpBosses .sprite {
+    display: none;
+  }
+  .wpNumbers {
+    grid-template-columns: 1fr;
+  }
+}
+.wpWorld {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9rem;
+  color: var(--light);
+  margin: 16px 0 9px;
+}
+.wpWorld b {
+  color: #ffacd7;
+  font-weight: 600;
+}
+.wpWins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+:is(#weaponPage, #dpsPage) .wpWins button {
+  flex: auto;
+  padding: 0 7px;
+}
+:is(#weaponPage, #dpsPage) .wpWins button[aria-pressed='true'] {
+  color: #ffb7da;
+  background: #42273e;
+  border-color: #c676a4;
+}
+@media (max-width: 410px) {
+  :is(#weaponPage, #dpsPage) .wpWins button {
+    padding-inline: 4px;
+  }
+  .wpWins {
+    gap: 3px;
+  }
+}
+#wpPicker {
+  margin: 14px 0;
+}
+#wpPicker > .wpFields {
+  grid-template-columns: 1fr 1fr;
+}
+#wpManual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#wpManual label:last-child {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+:is(#weaponPage, #dpsPage) #wpManual input[type='number'] {
+  width: 68px;
+}
+#wpCycle {
+  font-size: 0.93rem;
+  color: var(--mint);
+  line-height: 1.55;
+}
+.wpSkillName {
+  margin-top: 15px;
+  color: var(--light);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+#wpTune .wpFields {
+  margin-top: 7px;
+}
+:is(#weaponPage, #dpsPage) .wpRow small {
+  color: var(--dim);
+  font-size: 0.875rem;
+}
+:is(#weaponPage, #dpsPage) input:disabled {
+  opacity: 0.6;
+}
+@media (min-width: 961px) {
+  .wpCompare {
+    position: relative;
+  }
+}
+.wpAbilityLine {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+:is(#weaponPage, #dpsPage) .wpAbilityLine select {
+  font-size: 0.92rem;
+  padding-inline: 8px 24px;
+  background-position: right 4px center;
+  text-overflow: ellipsis;
+}
+:is(#weaponPage, #dpsPage) .wpAbilityLine select:disabled {
+  opacity: 0.7;
+}
+#wpTimerDelta:empty {
+  display: none;
+}
+#wpCycle {
+  margin-top: 10px;
+}
+@media (max-width: 430px), (min-width: 961px) and (max-width: 1110px) {
+  :is(#weaponPage, #dpsPage) .wpAbilityLine select {
+    padding-inline: 5px 16px;
+    font-size: 0.875rem;
+    background-size: 13px;
+    background-position: right 2px center;
+  }
+}
+@media (min-width: 961px) {
+  .wpRight {
+    position: sticky;
+    top: 10px;
+    align-self: start;
+  }
+}
+/* 독립 주력기 DPS 탭 */
+.dpsLayout {
+  display: grid;
+  grid-template-columns: minmax(364px, 0.9fr) minmax(0, 1.22fr);
+  align-items: start;
+  gap: 18px;
+}
+.dpsJob,
+.dpsOutfit {
+  margin-top: 14px;
+}
+#dpsPage .wpRow {
+  flex-wrap: wrap;
+}
+#dpsPage .wpChange strong {
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+#dpsPage .wpChange {
+  padding-bottom: 8px;
+}
+.dpsPart {
+  margin-top: 15px;
+  font-size: 0.95rem;
+}
+.dpsPart .wpRow span {
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+.dpsSub .wpRow span {
+  color: var(--iris);
+}
+.dpsTrack {
+  border-radius: 20px;
+  background: #10121e;
+  overflow: hidden;
+  margin: 9px 0 5px;
+}
+.dpsTrack div {
+  height: 8px;
+  background: var(--mint);
+  border-radius: inherit;
+}
+.dpsSub .dpsTrack div {
+  background: var(--iris);
+}
+.dpsHint {
+  margin: 18px 0 0;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 960px) {
+  .dpsLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+  }
+  .dpsColumn {
+    display: contents;
+  }
+  .dpsPicker {
+    order: 1;
+  }
+  .dpsResult {
+    order: 2;
+  }
+  .dpsBuffs {
+    order: 3;
+  }
+  .dpsSpec {
+    order: 4;
+  }
+}
+@media (max-width: 705px) {
+  .mainTabs {
+    display: grid;
+    grid-template-columns: auto auto auto auto auto;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .mainTabs button {
+    font-size: 0.9rem;
+    white-space: nowrap;
+    letter-spacing: -0.035em;
+  }
+}
+@media (max-width: 395px) {
+  .mainTabs button {
+    font-size: 0.875rem;
+    letter-spacing: -0.05em;
+  }
+}
+@media (max-width: 350px) {
+  .mainTabs {
+    overflow-x: auto;
+    gap: 10px;
+  }
+}
+.wpGuild {
+  margin-top: 16px;
+  padding: 13px 15px;
+  border: 1px solid #36455a;
+  border-radius: 11px;
+  background: #161e2a;
+}
+.wpGuild .wpChecks {
+  margin: 12px 0 6px;
+  gap: 9px 18px;
+}
+.wpGuild .wpNote {
+  margin-bottom: 0;
+}
+.wpEquip .wpShort {
+  margin-top: 13px;
+  gap: 6px;
+}
+.wpEquip .wpShort button {
+  flex: 1;
+}
+#wpGearSum {
+  font-size: 1.3rem;
+  color: var(--mint);
+}
+.wpGearBreak {
+  background: #141725;
+  border-radius: 10px;
+  color: var(--light);
+  padding: 9px 12px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+.wpEquip .wpRow {
+  flex-wrap: wrap;
+}
+@media (max-width: 399px) {
+  :is(#weaponPage, #dpsPage) .wpEquip .wpShort button {
+    padding: 0 5px;
+  }
+}
+#wpElements .wpChecks {
+  margin-top: 13px;
+}
+.dpsResistance {
+  display: grid;
+  gap: 3px;
+  background: #121823;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--light);
+  margin-top: 12px;
+}
+.dpsResistance b,
+.dpsReason {
+  color: var(--mint);
+}
+.dpsResistance.resisted b,
+.dpsReason.resisted {
+  color: #ffc482;
+}
+.dpsReason {
+  font-size: 0.9rem;
+  margin-top: 8px;
+}
+#dpsPage #wpTarget .wpShort {
+  flex-wrap: wrap;
+}
+.dpsTable {
+  margin-block: 10px 6px;
+  font-variant-numeric: tabular-nums;
+}
+#dpsPage .dpsTable .dpsTarget {
+  display: grid;
+  grid-template-columns: 0.65fr 1.4fr 1.35fr 0.95fr;
+  gap: 5px;
+  text-align: right;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  height: auto;
+  min-height: 36px;
+  margin: 2px 0;
+  font-size: 0.94rem;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+#dpsPage .dpsTable button[aria-pressed='false'] {
+  color: var(--light);
+  font-weight: 500;
+  background: #191b28;
+  border-color: transparent;
+}
+#dpsPage .dpsTable button[aria-pressed='false']:hover {
+  border-color: var(--iris);
+}
+#dpsPage .dpsTable .dpsHead {
+  color: var(--dim);
+  font-size: 0.8rem;
+  min-height: 26px;
+  padding-block: 2px;
+}
+.dpsTarget span:first-child {
+  text-align: left;
+}
+.dpsMore summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  color: var(--iris);
+  padding: 9px;
+}
+@media (max-width: 540px) {
+  #dpsPage .dpsTable .dpsTarget {
+    padding: 8px 5px;
+    font-size: 0.8rem;
+    gap: 2px;
+    grid-template-columns: 0.82fr 1.28fr 1.25fr 0.94fr;
+  }
+  #dpsPage .dpsTable .dpsHead {
+    font-size: 0.71rem;
+  }
+}
+.wpTrace,
+.wpMigration {
+  background: #121723;
+  padding: 11px 13px;
+  margin: 12px 0;
+  color: var(--light);
+  border-radius: 9px;
+  line-height: 1.6;
+  font-size: 0.87rem;
+}
+.wpTrace {
+  display: grid;
+  gap: 1px;
+}
+.wpTrace b {
+  color: var(--mint);
+}
+.wpMigration p {
+  margin: 0 0 8px;
+}
+.wpMigration button {
+  margin: 0 5px 2px 0;
+}
+.wpNumbers small {
+  display: block;
+  line-height: 1.55;
+}
+#wpStatBasis {
+  color: var(--mint);
+}
+.dpsMatch {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.dpsMatch .wpRow {
+  font-size: 0.93rem;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.dpsChoices {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 8px;
+}
+#dpsPage .dpsChoices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  line-height: 1.4;
+  font-size: 0.9rem;
+  white-space: normal;
+  word-break: keep-all;
+}
+#dpsPage .dpsChoices button b {
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+#dpsPage .dpsChoices button[aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: rgba(70, 230, 190, 0.09);
+}
+#dpsPage .dpsTable .dpsTarget .dpsTop {
+  grid-column: 1/-1;
+  text-align: left;
+  font-size: 0.79rem;
+  color: var(--dim);
+  word-break: keep-all;
+  white-space: normal;
+}
+#dpsPage .dpsTarget[aria-pressed='true'] .dpsTop {
+  color: var(--mint);
+}
+#dpsPage .dpsTable button.dpsTarget {
+  height: auto;
+  padding-block: 9px;
+}
+.wpMW {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0 6px;
+}
+.wpBox .wpMW button {
+  height: auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 2px;
+  font-size: clamp(0.7rem, 2.9vw, 0.87rem);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.wpMW button[aria-pressed='true'] {
+  border-color: var(--mint);
+  background: rgba(70, 230, 190, 0.09);
+  color: var(--mint);
+}
+.wpMW button b {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.wpSwap {
+  margin: 12px 0;
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+}
+.wpSwap .wpPair {
+  margin: 8px 0;
+}
+.wpSwap .wpShort {
+  justify-content: flex-start;
+}
