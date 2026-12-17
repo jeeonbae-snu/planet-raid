@@ -1032,6 +1032,19 @@
 .wpTrace b {
   color: var(--mint);
 }
+.wpCritical {
+  gap: 4px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.wpCritical summary {
+  cursor: pointer;
+  color: var(--light);
+}
+.wpCritical p {
+  margin: 6px 0 0;
+}
 .wpMigration p {
   margin: 0 0 8px;
 }

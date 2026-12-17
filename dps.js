@@ -139,15 +139,15 @@ const SkillDPS = (() => {
         const idx = main ? plan.p : plan.q,
           sk = main ? plan.main : plan.sub,
           rate = main ? plan.mainRate : plan.subRate;
-        const coeff =
-          a.selfFactor *
-          cycle.damage(s, main ? { ...plan, subRate: 0 } : { ...plan, mainRate: 0 }, a.crit, a.cd);
+        const critical = main ? a.critical.main : a.critical.sub;
+        const coeff = a.selfFactor * critical.coefficient * rate;
         const effect = attack(s, sk, rule);
         const { n, weight } = coverage(names[idx], sk, count, s.characterLevel);
         const before = ((a.index - fixed) * coeff * weight) / a.perSec + rate * sk.hits * n * a.extraPerHit;
         const raw = before * effect.charge;
         return {
           name: names[idx],
+          critical,
           n,
           weight,
           limit: sk.limit,
@@ -183,7 +183,7 @@ const SkillDPS = (() => {
     const r = base.rotation;
     return {
       ...base,
-      crit: Math.min(100, base.crit + 10),
+      crit: base.crit + 10,
       rotation: {
         ...r,
         book: r.book.map((sk, i) =>
@@ -216,12 +216,35 @@ const SkillDPS = (() => {
     }
     return candidates;
   }
+  // 잠재의 기본 연계는 유지한다. 다른 스킬은 지속 시전할 수 있는 경우에만 단독으로 비교한다.
+  function weaponChoices(s) {
+    const names = cycle.labels(s.job);
+    const r = cycle.initial(s.job);
+    const sequence = s.job === '바이퍼' ? '데몰리션 + 피스트 (자동 전환)'
+      : s.job === '신궁' ? '스트레이프 + 스나이핑' : names[r.primary];
+    const choices = [{ key: 'default', name: sequence }];
+    names.slice(0, -2).forEach((name, i) => {
+      if (r.book[i].cool || ['패닉', '플레임 기어'].includes(name) || name === sequence) return;
+      if (name === '어드밴스드 차지' && s.rotation.holyCharge === false && s.rotation.thunderCharge === false) return;
+      choices.push({ key: String(i), name: name + ' 단독' });
+    });
+    return choices;
+  }
   function weaponSpec(s, target) {
     const rotation = cycle.initial(s.job);
     const r = s.rotation,
       rule = resistance(target);
     // 잠재 비교에는 윈드 부스터를 적용하지 않는다. DPS 탭의 설정은 그대로 둔다.
     const base = { ...s, buffs: { ...s.buffs, wind: false }, rule, rotation };
+    const key = s.self.weaponSkill;
+    if (key && key !== 'default' && weaponChoices(s).some((choice) => choice.key === key)) {
+      rotation.primary = key;
+      rotation.secondary = key;
+    }
+    if (s.job === '바이퍼') {
+      // 변신 설정은 이 탭에 저장한 값을 반영한다.
+      for (const key of ['crit', 'cd', 'duration', 'reuse']) rotation[key] = r[key] ?? rotation[key];
+    }
     if (s.job === '다크나이트') {
       base.weaponFactor = r.berserk === false ? 1 : 2;
       return modeSpec(base, r.achilles);
@@ -296,6 +319,16 @@ const SkillDPS = (() => {
       off: evaluate(s, defense, lines, false, target, count).a,
     };
   }
-  return { weaponSpec, distributed, key, weaponKey, read, report, prepare, elements, resistance, isMage };
+  // 크확만 늘린 가상 비교. 잠재 교체나 저장 없이, 자동 선택이면 바뀐 타깃별 최적 조합까지 다시 평가한다.
+  function criticalGain(spec, defense, lines, target, current, dps) {
+    const line = P.table(spec.level, spec.grade).first.find((o) => o.key === 'crit');
+    function gain(value) {
+      const next = [...lines, { key: 'crit', value }];
+      const result = dps ? report(spec, defense, next, target).a : P.calculate(spec, defense, next);
+      return current.index > 0 ? P.change(result, current) : 0;
+    }
+    return { one: gain(1), points: line.value, line: gain(line.value) };
+  }
+  return { weaponSpec, weaponChoices, distributed, key, weaponKey, read, report, prepare, elements, resistance, isMage, criticalGain };
 })();
 if (typeof module !== 'undefined') module.exports = SkillDPS;

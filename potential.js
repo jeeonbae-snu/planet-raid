@@ -302,6 +302,8 @@ const Potential = (() => {
     active: !!bonuses[job],
     value: bonuses[job]?.[1] || 0,
     combo: 100,
+    evadeShare: 0,
+    weaponSkill: 'default',
     snow: 'auto',
     mw: '30',
     mainAP: 1018,
@@ -347,6 +349,8 @@ const Potential = (() => {
       s.self.value = defaults.value;
     if (!Number.isInteger(s.self.combo) || s.self.combo < 0 || s.self.combo > 30000)
       s.self.combo = defaults.combo;
+    if (!Number.isFinite(s.self.evadeShare) || s.self.evadeShare < 0 || s.self.evadeShare > 100)
+      s.self.evadeShare = 0;
     if (!['auto', 'on', 'off'].includes(s.self.snow)) s.self.snow = 'auto';
     if (!['0', '20', '30'].includes(s.self.mw)) s.self.mw = defaults.mw;
     for (const key of ['mainAP', 'subAP', 'thirdAP'])
@@ -537,22 +541,20 @@ const Potential = (() => {
     const basicBoss = ab.boss + set + guildBoss + amount('boss');
     const boss = basicBoss + periodicBoss;
     const total = ab.total + amount('total');
-    const crit = Math.min(
-      100,
-      ab.crit +
-        own.crit +
-        s.crit +
-        amount('crit') +
-        (b.sharp === 'full' ? e.fullCrit : b.sharp === 'small' ? e.smallCrit : 0),
-    );
-    const cd = own.cd + s.cd + (b.sharp === 'full' ? e.fullCd : b.sharp === 'small' ? e.smallCd : 0);
+    // 직업 패시브는 저장된 기본 수치에 이미 포함된다. 변신·확정타는 스킬별로 처리한다.
+    const sharp = b.sharp === 'full' ? e.fullCrit : b.sharp === 'small' ? e.smallCrit : 0;
+    const sharpCd = b.sharp === 'full' ? e.fullCd : b.sharp === 'small' ? e.smallCd : 0;
+    const rawCrit = s.crit + own.crit + ab.crit + amount('crit') + sharp;
+    const crit = Math.min(100, rawCrit);
+    const cd = s.cd + own.cd + sharpCd;
     const plan = cycle.plan(s, enabled);
     const { speed, delay } = plan;
     const snow = snowCharge(s);
     // DPS는 스킬별 반감 계산이 뒤따르므로 차지 자체의 효과만 먼저 적용한다.
     const selfFactor =
       own.multiplier * (s.weaponFactor ?? 1) * (snow ? (s.separateResistance ? snow.raw : snow.net) : 1);
-    const perSec = cycle.damage(s, plan, crit, cd) * selfFactor;
+    const critical = cycle.criticalPlan(s, plan, rawCrit, cd);
+    const perSec = critical.perSec * selfFactor;
     const extra = ab.bonus * selfFactor * (plan.main.hits * plan.mainRate + plan.sub.hits * plan.subRate);
     // 마법 스킬의 기본 공격력은 퍼센트가 아니므로 정규화한 계수를 원래 단위로 되돌린다.
     const damage = (x, y) =>
@@ -567,7 +569,12 @@ const Potential = (() => {
       normal * (1 - Math.max(tm.power, tm.boss));
     return {
       power,
+      critical,
       source: {
+        weaponCrit: amount('crit'),
+        abilityCrit: ab.crit,
+        sharp,
+        sharpCd,
         set,
         guild: s.guild.ignore ? 10 : 0,
         ability: ab.ignore,

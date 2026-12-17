@@ -318,6 +318,13 @@ function createCombatPage(root, dps) {
         : '';
   }
 
+  const transformTime = () =>
+    grid(
+      field('변신 지속 (초)', 'rotation.duration', 0, 3600),
+      field('변신 쿨 (초)', 'rotation.reuse', 1, 3600),
+    );
+  const transformCrit = () =>
+    grid(field('변신 추가 크확 (%p)', 'rotation.crit', 0, 100), field('변신 추가 크뎀 (%p)', 'rotation.cd'));
   function drawSkills() {
     SkillDPS.prepare(s);
     const r = s.rotation,
@@ -358,10 +365,7 @@ function createCombatPage(root, dps) {
           '<p class="wpNote">파이널 블로우와 트리플 스윙은 레벨과 적중 수에 따른 피해 감소를 적용해요.</p>'
         : '') +
       (auto
-        ? grid(
-            field('변신 지속 (초)', 'rotation.duration', 0, 3600),
-            field('변신 쿨 (초)', 'rotation.reuse', 1, 3600),
-          )
+        ? transformTime()
         : '<div class="wpPair">' +
           select(
             pair ? '보조기 (쿨마다 사용)' : '대기 중 보조기',
@@ -446,9 +450,7 @@ function createCombatPage(root, dps) {
     $('wpTune').innerHTML =
       block(p.p, auto ? '변신 중' : '주력기', auto || pair) +
       block(p.q, auto ? '비변신' : '보조기', !pair) +
-      (v && p.p === 0
-        ? grid(field('변신 크확 (%)', 'rotation.crit', 0, 100), field('변신 크뎀 (%)', 'rotation.cd'))
-        : '');
+      (v && (p.p === 0 || p.q === 0) ? transformCrit() : '');
   }
   function describeSkill() {
     const r = s.rotation,
@@ -519,10 +521,16 @@ function createCombatPage(root, dps) {
       pow = magic ? '마력' : '공격력';
     const wf = (label, k, max = 999) => field(label, 'effects.' + k, 0, max);
     const jobField = select('직업', 'job', jobOptions(true));
+    const choices = SkillDPS.weaponChoices(s);
+    if (!choices.some((o) => o.key === s.self.weaponSkill)) s.self.weaponSkill = 'default';
+    const comparisonSkill = !dps && choices.length > 1
+      ? select('잠재 비교 기준 스킬', 'self.weaponSkill', options(choices.map((o) => o.key), choices.map((o) => o.name)))
+      : '';
     const reset = `<button type="button" id="wpReset">${undo ? '되돌리기' : '직업 예시 불러오기'}</button>`;
     const character = `     <section class="wpBox">
       <div class="wpRow"><h3>${jobBadge(s.job)}캐릭터 스펙</h3>${dps ? '' : reset}</div>
       ${dps ? '' : '<div class="dpsJob">' + jobField + '</div>'}
+      ${comparisonSkill}
       <div class="wpPair">${select('방어구', 'outfit', options(['one', 'two'], ['전신 · 4,000', '상하의 · 4,500']))}${field('무기 제외 ' + stat, 'main', 1, 99999)}</div>
       <div class="wpPair">${field('기존 주스탯 (%)', 'mainPct')}${field('무기 ' + stat, 'weaponStat')}</div>
       <p class="wpNote">무기·어빌·버프를 뺀 최종 주스탯과 이미 반영된 장비 주스탯% 합을 입력하세요. 기본 180%는 예시입니다. 방어구 변경 시 예시 주스탯이 적용돼요.</p>
@@ -554,10 +562,10 @@ function createCombatPage(root, dps) {
          secondary ? field('부스탯 (%)', 'subPct') : '',
          s.job === '섀도어' ? field('부스탯 STR', 'third') : '',
          !magic ? field('무기 상수', 'factor', 0.01, 20) : '',
-         field('크확 (%)', 'crit', 0, 100),
-         field('크뎀 (%)', 'cd'),
+         field('기본 크확 (%)', 'crit', 0, 100),
+         field('기본 크뎀 (%)', 'cd'),
        )}
-       <p class="wpNote">크확·크뎀은 무기·샾·어빌 효과를 제외하고 입력하세요. 직업별 패시브는 실제 수치를 확인하세요. 직업 버프에서 이미 더한 효과는 기본 크확·크뎀이나 기타 ${pow}에서 제외하세요.</p>
+       <p class="wpNote">기본 크확·크뎀에는 상시 패시브만 포함하세요. 무기 잠재·어빌·샾 버프와 콤보·변신 등 조건부 효과는 따로 계산해요. 직업 버프의 공격력은 기타 ${pow}에서 제외하세요.</p>
       </details>
      </section>
      <section class="wpBox" aria-label="어빌리티 설정">
@@ -583,6 +591,16 @@ function createCombatPage(root, dps) {
     const extraOwn =
       (bonus ? '<div class="wpChecks">' + check(bonus[0], 'self.active') + '</div>' : '') +
       (s.job === '아란' ? field('콤보 카운트', 'self.combo', 0, 30000, 1) : '') +
+      (SkillCycle.evadeSkills[s.job]
+        ? field('회피 후 확정 크리 구간의 타격 비중 (%)', 'self.evadeShare', 0, 100) +
+          '<p class="wpNote">' + SkillCycle.evadeSkills[s.job] +
+          '은 회피 시 30% 확률로 1초간 모든 타격이 크리티컬이에요. 그 1초 안에 친 타격이 전체의 몇 %인지 입력하세요. 기본 0%는 발동 효과를 제외합니다.</p>'
+        : '') +
+      (!dps && s.job === '바이퍼'
+        ? '<details class="wpDetails"><summary>슈퍼트랜스폼 · 보스 크리티컬</summary>' +
+          transformTime() + transformCrit() +
+          '<p class="wpNote">자동 전환은 변신 중 데몰리션, 비변신 중 피스트를 사용해요. 단독 비교에서는 변신 시간을 무시하고 데몰리션에만 변신 보정을 더합니다.</p></details>'
+        : '') +
       (!dps && s.job === '팔라딘'
         ? '<div class="wpChecks">' +
           check('전기 차지 ×1.25', 'rotation.thunderCharge') +
@@ -710,8 +728,8 @@ function createCombatPage(root, dps) {
         ? `    <p>신궁은 스트레이프 또는 피어싱을 주력기로 쓰면서 스나이핑을 쿨마다 1회 끼워 넣습니다. 다른 조합은 주력기 쿨마다 한 번 공격하고 남은 시간에 완료할 수 있는 보조기만 합산합니다. 횟수 지정은 최대 사용 횟수입니다. 바이퍼 자동 전환은 슈퍼트랜스폼 지속 시간과 재사용 시간의 비율로 변신 공격과 비변신 공격을 합산합니다. 변신 시 추가 크확·크뎀과 피스트 마지막 타격의 확정 크리티컬을 반영합니다. 스킬 수치는 플래닛 공지와 옛 메이플 마스터 레벨을 참고한 예시입니다. 특히 시그너스 계수와 동작 시간, 추가 대상 피해율은 실제 게임과 다를 수 있습니다.</p>
     <p>자동 선택은 직접 지정한 조합과 직업별 연속 공격 후보를 비교합니다. 동률이면 직접 설정을 유지합니다. 패닉·생츄어리·플레임 기어와 직접 입력은 선택한 경우에만 비교하고, 바이퍼는 변신 전환과 드래곤 스트라이크를 비교합니다. 어드밴스드 차지는 차지 블로우를 강화한 경우예요. 피어싱은 충전 포함 주기와 추가 대상 피해를 직접 조정할 수 있어요. 각 스킬을 독립적으로 추정하며 아란의 선행 연계와 설치기 중첩은 포함하지 않아요.</p>
     <p>공격 주기는 기본 주기 × (10 + 공속 단계) ÷ 16을 30ms 단위로 올린 추정치입니다. 고정 스킬은 입력한 주기를 그대로 사용합니다. </p>
-    <p>마법 스킬은 기본 공격력 단위로 입력하고 위 계수식의 마지막 ÷ 100을 생략합니다. 섀도어 암살은 다크 사이트 없이 210% 5타와 350% 2타를 평균 250%로 입력하고 마지막 2타에 크확 90%p를 더합니다. 보우마스터·신궁 기본 크확과 크뎀에는 샾 패시브 10%p씩을 포함했습니다.</p>`
-        : '<p>직업별 기본 스킬을 같은 조건으로 적용합니다. 주력기 DPS 탭에서 바꾼 스킬과 버프는 이 탭의 잠재 비교에 영향을 주지 않습니다.</p>'
+    <p>마법 스킬은 기본 공격력 단위로 입력하고 위 계수식의 마지막 ÷ 100을 생략합니다. 섀도어 암살은 다크 사이트 없이 210% 5타와 350% 2타를 평균 250%로 입력하고 마지막 2타에 크확 90%p를 더합니다. 보우마스터·신궁 기본 크확과 크뎀에는 샾 패시브 10%p씩을 포함했습니다. 회피 후 확정 크리는 입력한 타격 비중에만 적용해요. 아란은 10콤보마다 크확 6%p·크뎀 10%p를 최대 10번 더해요. 바이퍼는 일반 몬스터의 스턴 효과를 제외하고 스턴 마스터리 패시브와 변신 중 보스 보정을 적용해요.</p>`
+        : '<p>두 무기와 전체 잠재 순위에 같은 기준 스킬을 적용합니다. 스킬 계수에 따라 추가 크확의 효율이 달라집니다. 주력기 DPS 탭에서 바꾼 스킬과 버프는 이 탭의 잠재 비교에 영향을 주지 않습니다.</p>'
     }
     ${
       dps
@@ -722,7 +740,7 @@ function createCombatPage(root, dps) {
     <p>공격력%는 착용한 장비의 공격력에 적용하고 정여축·탄환·어빌리티 공격력·직업 패시브는 공%를 적용한 뒤 따로 더합니다. 마법사는 INT의 소수점을 버리고 장비 마력을 더한 뒤 마력%를 곱합니다. 이 값의 소수점을 버리고 정여축 레벨 합의 두 배를 더합니다. 장비 부위별 기본값은 예시입니다. ${link('https://maplecalc.kr/guide/magic-attack-formula/', '마력 실측 자료')}</p>
     <p>메이플 용사는 ${link('https://maplecalc.kr/updates/1.83.0/', '순수 AP')}에 선택한 비율을 곱해 소수점을 버린 뒤 장비 스탯% 전에 더합니다. ${link('https://maplecalc.kr/guide/pure-stat-formula/', '200레벨 AP 예시')}는 주스탯 1,018, 나머지 각 4입니다. 직업 버프는 파티 버프 해제 시에도 유지됩니다.</p>
     <p>길드 스킬은 체크한 항목만 상시 적용합니다. 파티 버프를 모두 해제해도 길드 스킬은 유지됩니다. 주기 버프는 한 시간 동안 효과가 켜진 시간과 꺼진 시간을 가중합니다. 보스 버프는 대상과 별도로 하나만 선택하며 파티 버프는 상시 적용합니다. 어빌리티의 능력치와 공·마는 잠재 %와 별도로 더합니다.</p>
-        <p>${[link('https://mapleplanet.io/guide/probability', '공식 잠재·어빌리티 옵션표'), patch(742, '드래곤 퓨리'), patch(587, '메디테이션'), link('https://www.maplezip.com/skills/skill-21110000', '아란 콤보 크리티컬'), ...(dps ? [patch(757, '윈부 2단계'), patch(543, '마법 공격 윈부 제외')] : []), link('https://xn--zb0bx69a3hah85b14i.kr/calculator', '부스터 단계 참고'), patch(623, '길드 스킬·방무 공식'), patch(616, '카쿰·카텔'), patch(779, '익쿰·반레온 6세트'), patch(757, '하드 반레온'), link('https://planet.questmaple.com/monsters/mob-hard-von-leon', '하반 속성'), patch(792, '카핑'), patch(772, '아킬레스·샾·바이퍼·집중'), patch(777, '아킬레스·버서크·인레이지·블래스트'), link('https://www.maplezip.com/skills/skill-3121008', '집중 주기'), link('https://planetdice.co.kr/boss-dpm', '스킬 주기 참고'), patch(465, '쓸샾'), patch(385, '광역 마법 상한'), patch(745, '생츄어리'), patch(733, '에반·영메'), link('https://maplezip.com/skills', '직업별 원본 스킬 수치'), patch(700, '분노·신궁·버스터'), link('https://www.maplezip.com/skills/skill-21111005', '스노우 차지'), patch(653, '아란 다중 타깃'), link('https://planet.questmaple.com/monsters', '혼벞'), link('https://maple.inven.co.kr/dataninfo/item/detail.php?code=2022449', '핑벞 참고값'), patch(705, '요괴벞'), link('https://maplelandhub.com/guides/planet-update-2026-11', '반레온벞'), link('https://planetdice.co.kr/guide/damage', '스공·마력 추정식'), link('https://planet-spec-up.vercel.app/', '버프 참고값')].join(' · ')}</p>
+        <p>${[link('https://mapleplanet.io/guide/probability', '공식 잠재·어빌리티 옵션표'), patch(742, '드래곤 퓨리'), patch(587, '메디테이션'), link('https://www.maplezip.com/skills/skill-21110000', '아란 콤보 크리티컬'), ...(dps ? [patch(757, '윈부 2단계'), patch(543, '마법 공격 윈부 제외')] : []), link('https://xn--zb0bx69a3hah85b14i.kr/calculator', '부스터 단계 참고'), patch(623, '길드 스킬·방무 공식'), patch(616, '카쿰·카텔'), patch(779, '익쿰·반레온 6세트'), patch(757, '하드 반레온'), link('https://planet.questmaple.com/monsters/mob-hard-von-leon', '하반 속성'), patch(792, '카핑'), patch(772, '아킬레스·샾·바이퍼·집중'), patch(777, '아킬레스·버서크·인레이지·블래스트'), link('https://www.maplezip.com/skills/skill-3121008', '집중 주기'), link('https://planetdice.co.kr/boss-dpm', '스킬 주기 참고'), patch(465, '크리티컬 합연산·쓸샾'), patch(471, '크리티컬 샷·스로우'), patch(645, '콤보 기본 크확'), patch(385, '광역 마법 상한'), patch(745, '생츄어리'), patch(733, '에반·영메'), link('https://maplezip.com/skills', '직업별 원본 스킬 수치'), patch(700, '샾 패시브·분노·신궁·버스터'), link('https://www.maplezip.com/skills/skill-21111005', '스노우 차지'), patch(653, '아란 콤보 크뎀·다중 타깃'), link('https://planet.questmaple.com/monsters', '혼벞'), link('https://maple.inven.co.kr/dataninfo/item/detail.php?code=2022449', '핑벞 참고값'), patch(705, '요괴벞'), link('https://maplelandhub.com/guides/planet-update-2026-11', '반레온벞'), link('https://planetdice.co.kr/guide/damage', '스공·마력 추정식'), link('https://planet-spec-up.vercel.app/', '버프 참고값')].join(' · ')}</p>
     <p>아란은 ${link('https://planet-helper.com/items/1442057', '보라색 서핑보드')} 95제 합공 114, 다른 직업은 타임리스 기본 수치에 20을 더한 예시입니다. 자료마다 수치가 다를 수 있으니 실제 무기 수치를 우선하세요. ${[link('https://mapleplanet.gg/items/1402046-타임리스-니플하임', '니플하임'), link('https://toolog.tistory.com/11?category=1349172', '궁수 무기'), link('https://planet-helper.com/items/1472068', '람피온'), link('https://www.maplezip.com/items/item-1482023', '에퀴녹스'), link('https://maplelandzzul.gg/timeless?tab=timeless', '타임리스 장비 참고')].join(' · ')}</p>
    </details>`;
     for (const el of root.querySelectorAll('select[data-wp]')) el.value = get(s, el.dataset.wp);
@@ -895,6 +913,56 @@ function createCombatPage(root, dps) {
       })
       .join('');
   }
+  const passiveNames = {
+    아란: '콤보 크리티컬 기본',
+    보우마스터: '크리티컬 샷 + 샾 패시브',
+    신궁: '크리티컬 샷 + 샾 패시브',
+    윈드브레이커: '크리티컬 샷',
+    나이트로드: '크리티컬 스로우',
+    나이트워커: '크리티컬 스로우',
+    바이퍼: '스턴 마스터리 패시브',
+    에반: '크리티컬 매직',
+  };
+  function criticalView(spec, a, result, parts) {
+    const { job, crit, cd } = s;
+    const { source, own } = a;
+    const plan = SkillCycle.plan(spec);
+    const names = SkillCycle.labels(job);
+    const skills = parts || [
+      { name: names[plan.p], rate: plan.mainRate, critical: a.critical.main },
+      { name: names[plan.q], rate: plan.subRate, critical: a.critical.sub },
+    ];
+    const rows = skills.filter((p) => p.rate > 0).map(({ name, critical: c }) => {
+      const info = [h(name) + ' · 평균 크확 ' + pct(c.average) + ' · 크뎀 ' + pct(c.cd)];
+      if (c.finish) info.push('일반 ' + pct(c.chance) + ' / 마지막 ' + c.finish + '타 ' + pct(c.finishChance));
+      if (c.evade) info.push('기본 ' + pct(c.chance) + ' / 확정 구간 ' + pct(c.evade));
+      if (c.excess > 0) info.push('크확 ' + pct(c.excess) + 'p 초과');
+      return '<span>' + info.join(' · ') + '</span>';
+    });
+    const defaultBase = crit === P.jobs[job][5] && cd === P.jobs[job][6];
+    const label = defaultBase ? passiveNames[job] || '기본' : '직접 입력';
+    const sources = [
+      label + ' ' + pct(crit) + ' / ' + pct(cd),
+      own.stacks ? '콤보 +' + pct(own.crit) + 'p / +' + pct(own.cd) + 'p' : '',
+      job === '다크나이트' && s.rotation.achilles ? '아킬레스 크확 +10%p' : '',
+      s.buffs.sharp !== 'off'
+        ? (s.buffs.sharp === 'full' ? '샾' : '쓸샾') + ' +' + pct(source.sharp) + 'p / +' + pct(source.sharpCd) + 'p'
+        : '',
+      source.abilityCrit ? '어빌 크확 +' + pct(source.abilityCrit) + 'p' : '',
+      source.weaponCrit ? '잠재 크확 +' + pct(source.weaponCrit) + 'p' : '',
+      job === '바이퍼' && skills.some((p) => p.name === '데몰리션' && p.rate > 0)
+        ? '변신 중 +' + pct(spec.rotation.crit) + 'p / +' + pct(spec.rotation.cd) + 'p'
+        : '',
+    ].filter(Boolean).join(' · ');
+    return `<div class="wpTrace wpCritical">
+      <b>현재 무기 · 크확 효율</b>
+      <div>크확 +1%p → ${dps ? 'DPS' : '피해'} ${gain(result.one)}　크확 +${fmt(result.points)}%p → ${gain(result.line)}</div>
+      ${rows.join('')}
+      <details${root.querySelector('.wpCritical details')?.open ? ' open' : ''}><summary>크확·크뎀 적용 내역</summary>
+      <p>${sources}</p>
+      <p>기존 잠재를 유지하고 크확만 1%p 또는 현재 등급 한 줄만큼 더한 결과예요. 타격마다 스킬 계수에 크확 × 크뎀을 더해요. 확정타, 100% 초과분, 크뎀이 0%인 타격에는 추가 크확 효과가 없어요.</p></details>
+    </div>`;
+  }
   function drawDps({
     a,
     off,
@@ -910,7 +978,7 @@ function createCombatPage(root, dps) {
     options,
     manual,
     optimize,
-  }) {
+  }, critPanel) {
     const rounded = (n) => fmt(Math.round(n));
     const coeff = isMage() ? fmt(a.perSec * 100) : pct(a.perSec * 100);
     // 두 줄에 표시하는 정수의 합이 전체 DPS와 같도록 마지막 줄에서 반올림 차이를 맞춘다.
@@ -944,6 +1012,7 @@ function createCombatPage(root, dps) {
         <div><small>${count}타깃 합계 DPS</small><strong>${rounded(a.index)}</strong></div>
         <div class="wpMini"><span>파티·주기 버프 효과 ${gain(P.change(a, off))}</span><span>해제 시 ${rounded(off.index)} DPS</span></div>
       </div>
+      ${critPanel}
       <div class="dpsMatch">
        <div class="wpRow"><b>${optimize ? '자동 적용' : '직접 설정'} · ${h(active.name)}</b><span>${count}타깃</span></div>
        <div class="dpsChoices">${options.map((o) => `<button type="button" data-dps-primary="${h(o.primary)}" data-dps-secondary="${h(o.secondary)}" aria-pressed="${o.index === active.index}"><span>${h(o.name)}${o.index === best.index && options.length > 1 ? ' · 최고' : ''}</span><b>${rounded(o.total)} DPS</b></button>`).join('')}</div>
@@ -1008,10 +1077,12 @@ function createCombatPage(root, dps) {
       a = lineList('current'),
       b = lineList('target'),
       d = defense();
-    // 무기 잠재 순위에는 직업별 기본 스킬만 적용한다. 이전에 저장한 스킬은 DPS로 복사할 수 있도록 유지한다.
+    // 잠재 비교용 스킬은 DPS 탭의 연계 설정과 분리한다.
     const spec = dps ? s : SkillDPS.weaponSpec(s, { boss, phase2, holy });
     const report = dps ? SkillDPS.report(s, d, a, { boss, phase2, holy }) : null;
     const A = report?.a ?? P.calculate(spec, d, a);
+    const impact = SkillDPS.criticalGain(spec, d, a, { boss, phase2, holy }, A, dps);
+    const critPanel = criticalView(spec, A, impact, report?.parts);
     const other = P.candidate(spec);
     const B = !dps && P.calculate(other, d, b);
     if (swapping())
@@ -1128,7 +1199,7 @@ function createCombatPage(root, dps) {
       '현재 잠재 기준  ' +
       (magic ? '마력 ' : '공격력 ') +
       fmt(A.power) +
-      ' · 크확 ' +
+      ' · 공통 크확 ' +
       pct(A.crit) +
       ' · 크뎀 ' +
       pct(A.cd) +
@@ -1140,7 +1211,7 @@ function createCombatPage(root, dps) {
         : '');
     if (dps) {
       describeSkill();
-      drawDps(report);
+      drawDps(report, critPanel);
       save();
       return;
     }
@@ -1165,7 +1236,7 @@ function createCombatPage(root, dps) {
       ' · ' +
       (magic ? '마력 ' : '공격력 ') +
       fmt(o.power) +
-      '</small><small>크확 ' +
+      '</small><small>공통 크확 ' +
       pct(o.crit) +
       ' · 크뎀 ' +
       pct(o.cd) +
@@ -1194,6 +1265,7 @@ function createCombatPage(root, dps) {
      <div class="wpChange"><div><small>${swapping() ? '현재 무기 대비 예상 피해 변화' : '현재 잠재 대비 예상 피해 변화'}</small><strong>${gain(diff)}</strong></div>
      <div class="wpMini"><span>파티·주기 버프 효과 ${gain(P.change(A, noBuff))}</span><span>남은 방어율　현재 ${pct(A.left)} · 후보 ${pct(B.left)}</span></div></div>
      <div class="wpNumbers">${side('현재', a, A)}${side('후보', b, B)}</div>
+     ${critPanel}
      <div class="wpTrace"><b>무기 외 방무 ${pct(zero.ignore)} · ${pieces}</b><span>${trace('현재', A)}</span><span>${trace('후보', B)}</span><span>무기 외 보공 ${pct(zero.boss)} · ${bossPieces}</span><span>무기 외 총뎀 ${pct(zero.total)}${zero.total ? ' · 어빌' : ''}</span></div>
      <p class="wpNote">${swapping() ? '두 수치는 모두 현재 무기에서 잠재를 뺀 값과 비교합니다.' : '두 수치는 잠재가 없을 때와 비교한 값이에요.'} ${d === 0 ? '이 보스는 방무 효과가 없어요.' : B.excess ? '후보의 방무 ' + pct(B.excess) + '는 초과분이에요.' : B.left ? '후보에 방무 ' + pct(B.left) + '가 더 있으면 방어율을 모두 무시해요.' : '후보가 방어율을 모두 무시해요.'}</p>`;
 
@@ -1528,7 +1600,8 @@ function createCombatPage(root, dps) {
       drawSkills();
       buffState();
     }
-    if (dps && (k === 'rotation.thunderCharge' || k === 'rotation.holyCharge')) {
+    if (k === 'rotation.thunderCharge' || k === 'rotation.holyCharge') {
+      if (!dps) return pageView();
       drawSkills();
       buffState();
     }

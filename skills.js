@@ -236,20 +236,32 @@ const SkillCycle = (() => {
       subDelay: u,
     };
   }
-  function damage(s, plan, crit, cd) {
-    const viper = s.job === '바이퍼',
-      r = s.rotation;
-    function cast(i, sk) {
-      const transform = viper && i === 0,
-        finalCrit = viper && i === 1 ? 1 : 0;
-      const chance = Math.min(100, crit + (transform ? r.crit : 0)) / 100;
-      const finish = s.job === '섀도어' && i === 0 ? Math.min(2, sk.hits) : 0;
-      const criticalHits =
-        finalCrit + (sk.hits - finalCrit - finish) * chance + finish * Math.min(1, chance + 0.9);
-      return (sk.hits * sk.skill + criticalHits * (cd + (transform ? r.cd : 0))) / 100;
-    }
-    return cast(plan.p, plan.main) * plan.mainRate + cast(plan.q, plan.sub) * plan.subRate;
+  const evadeSkills = { 보우마스터: '햄스트링', 신궁: '블라인드' };
+  // 플래닛 3/24 합연산. 확률은 타격별로 제한하고, 확정타에는 추가 크확을 적용하지 않는다.
+  function criticalCast(s, i, sk, rawCrit, baseCd) {
+    const viper = s.job === '바이퍼';
+    const transformed = viper && i === 0;
+    const raw = rawCrit + (transformed ? s.rotation.crit : 0);
+    const cd = baseCd + (transformed ? s.rotation.cd : 0);
+    const chance = Math.min(100, raw);
+    // 회피 성공 시 발동 확률 30%는 상시 가동률이 아니다. 실제 확정 구간에서 친 비율만 반영한다.
+    const evade = evadeSkills[s.job] ? (s.self?.evadeShare ?? 0) : 0;
+    const normal = chance + ((100 - chance) * evade) / 100;
+    const fist = viper && i === 1;
+    const finish = fist ? 1 : s.job === '섀도어' && i === 0 ? Math.min(2, sk.hits) : 0;
+    const finishChance = fist ? 100 : finish ? Math.min(100, chance + 90) : 0;
+    const criticalHits = ((sk.hits - finish) * normal + finish * finishChance) / 100;
+    const average = (100 * criticalHits) / sk.hits;
+    const coefficient = (sk.hits * sk.skill + criticalHits * cd) / 100;
+    return { chance, excess: raw - chance, cd, evade, finish, finishChance, average, coefficient };
   }
-  return { initial, labels, plan, damage, upgrade, snipePair, boostNames, speedModel };
+  function criticalPlan(s, plan, rawCrit, cd) {
+    const main = criticalCast(s, plan.p, plan.main, rawCrit, cd);
+    const sub = criticalCast(s, plan.q, plan.sub, rawCrit, cd);
+    const perSec = main.coefficient * plan.mainRate + sub.coefficient * plan.subRate;
+    return { main, sub, perSec };
+  }
+  const damage = (s, plan, crit, cd) => criticalPlan(s, plan, crit, cd).perSec;
+  return { initial, labels, plan, damage, criticalPlan, evadeSkills, upgrade, snipePair, boostNames, speedModel };
 })();
 if (typeof module !== 'undefined') module.exports = SkillCycle;
