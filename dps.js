@@ -220,7 +220,8 @@ const SkillDPS = (() => {
     const rotation = cycle.initial(s.job);
     const r = s.rotation,
       rule = resistance(target);
-    const base = { ...s, rule, rotation };
+    // 잠재 비교에는 윈드 부스터를 적용하지 않는다. DPS 탭의 설정은 그대로 둔다.
+    const base = { ...s, buffs: { ...s.buffs, wind: false }, rule, rotation };
     if (s.job === '다크나이트') {
       base.weaponFactor = r.berserk === false ? 1 : 2;
       return modeSpec(base, r.achilles);

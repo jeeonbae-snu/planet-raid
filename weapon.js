@@ -16,6 +16,7 @@ function createCombatPage(root, dps) {
   ];
   const fmt = (n) => n.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
   const delta = (n) => (n > 0.00001 ? '+' : '') + (Math.abs(n) < 0.00001 ? '0.00' : n.toFixed(2)) + '%';
+  const mwDelta = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' });
   const gain = (n) =>
     '<b class="' + (n < -0.00001 ? 'wpDown' : n > 0.00001 ? 'wpUp' : '') + '">' + delta(n) + '</b>';
   const pct = (n) => fmt(n) + '%';
@@ -499,6 +500,7 @@ function createCombatPage(root, dps) {
           field('염주', 'equip.beads'),
           field('카혼목', 'equip.pendant'),
           field('얼굴장식', 'equip.face'),
+          field('눈장식', 'equip.eye'),
           field('반지 합계', 'equip.rings'),
           field('기타 장비', 'equip.other'),
         );
@@ -528,7 +530,7 @@ function createCombatPage(root, dps) {
       <div class="wpRule"></div>
       <div class="wpRow"><h3>${icon('weapon')}무기 설정</h3><span id="wpTotal"></span></div>
       <div class="wpPair">${field('무기 레벨', 'level', 1, 300, 1)}${field(P.ammoName(s.job) ? '무기 합공 (' + P.ammoName(s.job) + ' 포함)' : '무기 ' + pow, 'weapon', 1, 99999)}</div>
-      <p id="wpGear" class="wpNote"></p>
+      <p class="wpNote">무기 잠재를 제외한 ${P.ammoName(s.job) ? '합공' : pow}만 입력하세요.</p>
       ${s.job === '아란' ? '<div class="wpShort"><button type="button" data-board>보핑 예시 적용 · 95제 / 114</button></div>' : ''}
       <div class="wpRule"></div>
       <section class="wpEquip" aria-label="무기 제외 ${pow}">
@@ -628,7 +630,7 @@ function createCombatPage(root, dps) {
       <div class="wpSharp" role="group" aria-label="샤프 아이즈">
        ${['off', 'full', 'small'].map((v, i) => '<button data-sharp="' + v + '" aria-pressed="' + (s.buffs.sharp === v) + '">' + ['샾 없음', '샾', '쓸샾'][i] + '</button>').join('')}
       </div>
-      <div class="wpChecks">${check(['바이퍼', '스트라이커'].includes(s.job) ? '윈부 (자체)' : '윈부', 'buffs.wind', magic)}${check('분노', 'buffs.rage', magic)}${check('뿌리기', 'buffs.spray')}${check('영메', 'buffs.echo')}${check('기타 버프', 'buffs.other')}</div>
+      <div class="wpChecks">${dps ? check(['바이퍼', '스트라이커'].includes(s.job) ? '윈부 (자체)' : '윈부', 'buffs.wind', magic) : ''}${check('분노', 'buffs.rage', magic)}${check('뿌리기', 'buffs.spray')}${check('영메', 'buffs.echo')}${check('기타 버프', 'buffs.other')}</div>
       <p class="wpNote" id="wpBuffText"></p>
 <div class="wpRule"></div>
       <div class="wpRow"><h3>주기 버프</h3>${check(periodTitle(), 'periodic.on')}</div>
@@ -638,7 +640,7 @@ function createCombatPage(root, dps) {
        ${grid(field('사용 간격 (초)', 'periodic.interval', 1, 36000), field('공·마 증가', 'periodic.power'), field('공·마 지속 (초)', 'periodic.duration', 0, 3600), field('보공 (%)', 'periodic.boss'), field('보공 지속 (초)', 'periodic.bossDuration', 0, 3600))}
       <p class="wpNote">처음부터 주기마다 사용한다고 가정합니다. 버프가 겹치는 시간과 각각만 유지되는 시간의 피해를 따로 계산해요.</p></details>
       <details id="wpEffects" class="wpDetails"><summary>버프 수치 수정</summary>
-       ${grid(wf('샾 크확 (%)', 'fullCrit', 100), wf('샾 크뎀 (%)', 'fullCd'), wf('쓸샾 크확 (%)', 'smallCrit', 100), wf('쓸샾 크뎀 (%)', 'smallCd'), field('윈부 단계', 'effects.wind', 0, 2, 1), wf('분노 공', 'rage'), wf('뿌리기 공', 'sprayAtk'), wf('뿌리기 마', 'sprayMagic'), wf('영메 (%)', 'echo'), wf('기타 공·마', 'otherAtk'))}
+       ${grid(wf('샾 크확 (%)', 'fullCrit', 100), wf('샾 크뎀 (%)', 'fullCd'), wf('쓸샾 크확 (%)', 'smallCrit', 100), wf('쓸샾 크뎀 (%)', 'smallCd'), dps ? field('윈부 단계', 'effects.wind', 0, 2, 1) : '', wf('분노 공', 'rage'), wf('뿌리기 공', 'sprayAtk'), wf('뿌리기 마', 'sprayMagic'), wf('영메 (%)', 'echo'), wf('기타 공·마', 'otherAtk'))}
        <p class="wpNote">기타 공·마는 ‘기타 버프’를 켰을 때만 더해집니다. 직접 수정한 수치는 해당 직업에만 저장됩니다.</p>
       </details>
      </section>`;
@@ -702,7 +704,7 @@ function createCombatPage(root, dps) {
     <summary>계산식과 예시 스펙 출처</summary>
     ${dps ? '<p>현재 잠재와 설정한 버프로 같은 방어율과 반감을 가진 대상을 계속 공격할 때의 추정치입니다. 숙련도 분포와 이동, 무적 시간은 제외하고 최대 스공·마법 피해 식을 사용해요. 입력된 계수와 주기는 수정 가능한 예시입니다.</p>' : `    <p>미라클 큐브의 첫 줄은 무기 잠재 등급과 같고, 둘째·셋째 줄은 같은 등급 또는 한 단계 낮은 등급입니다. 순위는 등장 확률이나 큐브 비용과 무관해요. 표에서 같은 옵션의 순서만 다른 경우를 합쳤습니다. HP·MP와 해당 직업에 쓰이지 않는 옵션은 피해 기여가 0입니다.</p>`}
         <p>남는 방어율 = max(0, 보스 방어율 − 방무 합계). 피해 지수는 직업별 기본 피해에 (1 + (보공 + 총뎀) ÷ 100), (1 − 남는 방어율 ÷ 100), (스킬 계수 + 크확 ÷ 100 × 크뎀) ÷ 100을 곱하고 공격 주기(초)로 나눕니다. 방무 초과분은 제외하고 크확은 100%로 제한합니다.</p>
-    <p>물리 직업은 (주스탯 × 무기 상수 + 부스탯) × 공격력 ÷ 100, 마법사는 (마력² ÷ 1000 + 마력) ÷ 30 + INT ÷ 200을 사용해요. 나로·나워는 표창 주력기를 가정합니다. 정여축은 레벨당 공 1 또는 마 2, 분노·뿌리기는 고정 공·마, 영메는 합산 후 배율로 가정합니다. 마법사에게는 분노와 윈부가 적용되지 않습니다.</p>
+    <p>물리 직업은 (주스탯 × 무기 상수 + 부스탯) × 공격력 ÷ 100, 마법사는 (마력² ÷ 1000 + 마력) ÷ 30 + INT ÷ 200을 사용해요. 나로·나워는 표창 주력기를 가정합니다. 정여축은 레벨당 공 1 또는 마 2, 분노·뿌리기는 고정 공·마, 영메는 합산 후 배율로 가정합니다. 마법사에게는 분노${dps ? '와 윈부가' : '가'} 적용되지 않습니다.</p>
     ${
       dps
         ? `    <p>신궁은 스트레이프 또는 피어싱을 주력기로 쓰면서 스나이핑을 쿨마다 1회 끼워 넣습니다. 다른 조합은 주력기 쿨마다 한 번 공격하고 남은 시간에 완료할 수 있는 보조기만 합산합니다. 횟수 지정은 최대 사용 횟수입니다. 바이퍼 자동 전환은 슈퍼트랜스폼 지속 시간과 재사용 시간의 비율로 변신 공격과 비변신 공격을 합산합니다. 변신 시 추가 크확·크뎀과 피스트 마지막 타격의 확정 크리티컬을 반영합니다. 스킬 수치는 플래닛 공지와 옛 메이플 마스터 레벨을 참고한 예시입니다. 특히 시그너스 계수와 동작 시간, 추가 대상 피해율은 실제 게임과 다를 수 있습니다.</p>
@@ -720,7 +722,7 @@ function createCombatPage(root, dps) {
     <p>공격력%는 착용한 장비의 공격력에 적용하고 정여축·탄환·어빌리티 공격력·직업 패시브는 공%를 적용한 뒤 따로 더합니다. 마법사는 INT의 소수점을 버리고 장비 마력을 더한 뒤 마력%를 곱합니다. 이 값의 소수점을 버리고 정여축 레벨 합의 두 배를 더합니다. 장비 부위별 기본값은 예시입니다. ${link('https://maplecalc.kr/guide/magic-attack-formula/', '마력 실측 자료')}</p>
     <p>메이플 용사는 ${link('https://maplecalc.kr/updates/1.83.0/', '순수 AP')}에 선택한 비율을 곱해 소수점을 버린 뒤 장비 스탯% 전에 더합니다. ${link('https://maplecalc.kr/guide/pure-stat-formula/', '200레벨 AP 예시')}는 주스탯 1,018, 나머지 각 4입니다. 직업 버프는 파티 버프 해제 시에도 유지됩니다.</p>
     <p>길드 스킬은 체크한 항목만 상시 적용합니다. 파티 버프를 모두 해제해도 길드 스킬은 유지됩니다. 주기 버프는 한 시간 동안 효과가 켜진 시간과 꺼진 시간을 가중합니다. 보스 버프는 대상과 별도로 하나만 선택하며 파티 버프는 상시 적용합니다. 어빌리티의 능력치와 공·마는 잠재 %와 별도로 더합니다.</p>
-        <p>${[link('https://mapleplanet.io/guide/probability', '공식 잠재·어빌리티 옵션표'), patch(742, '드래곤 퓨리'), patch(587, '메디테이션'), link('https://www.maplezip.com/skills/skill-21110000', '아란 콤보 크리티컬'), patch(757, '윈부 2단계'), patch(543, '마법 공격 윈부 제외'), link('https://xn--zb0bx69a3hah85b14i.kr/calculator', '부스터 단계 참고'), patch(623, '길드 스킬·방무 공식'), patch(616, '카쿰·카텔'), patch(779, '익쿰·반레온 6세트'), patch(757, '하드 반레온'), link('https://planet.questmaple.com/monsters/mob-hard-von-leon', '하반 속성'), patch(792, '카핑'), patch(772, '아킬레스·샾·바이퍼·집중'), patch(777, '아킬레스·버서크·인레이지·블래스트'), link('https://www.maplezip.com/skills/skill-3121008', '집중 주기'), link('https://planetdice.co.kr/boss-dpm', '스킬 주기 참고'), patch(465, '쓸샾'), patch(385, '광역 마법 상한'), patch(745, '생츄어리'), patch(733, '에반·영메'), link('https://maplezip.com/skills', '직업별 원본 스킬 수치'), patch(700, '분노·신궁·버스터'), link('https://www.maplezip.com/skills/skill-21111005', '스노우 차지'), patch(653, '아란 다중 타깃'), link('https://planet.questmaple.com/monsters', '혼벞'), link('https://maple.inven.co.kr/dataninfo/item/detail.php?code=2022449', '핑벞 참고값'), patch(705, '요괴벞'), link('https://maplelandhub.com/guides/planet-update-2026-11', '반레온벞'), link('https://planetdice.co.kr/guide/damage', '스공·마력 추정식'), link('https://planet-spec-up.vercel.app/', '버프 참고값')].join(' · ')}</p>
+        <p>${[link('https://mapleplanet.io/guide/probability', '공식 잠재·어빌리티 옵션표'), patch(742, '드래곤 퓨리'), patch(587, '메디테이션'), link('https://www.maplezip.com/skills/skill-21110000', '아란 콤보 크리티컬'), ...(dps ? [patch(757, '윈부 2단계'), patch(543, '마법 공격 윈부 제외')] : []), link('https://xn--zb0bx69a3hah85b14i.kr/calculator', '부스터 단계 참고'), patch(623, '길드 스킬·방무 공식'), patch(616, '카쿰·카텔'), patch(779, '익쿰·반레온 6세트'), patch(757, '하드 반레온'), link('https://planet.questmaple.com/monsters/mob-hard-von-leon', '하반 속성'), patch(792, '카핑'), patch(772, '아킬레스·샾·바이퍼·집중'), patch(777, '아킬레스·버서크·인레이지·블래스트'), link('https://www.maplezip.com/skills/skill-3121008', '집중 주기'), link('https://planetdice.co.kr/boss-dpm', '스킬 주기 참고'), patch(465, '쓸샾'), patch(385, '광역 마법 상한'), patch(745, '생츄어리'), patch(733, '에반·영메'), link('https://maplezip.com/skills', '직업별 원본 스킬 수치'), patch(700, '분노·신궁·버스터'), link('https://www.maplezip.com/skills/skill-21111005', '스노우 차지'), patch(653, '아란 다중 타깃'), link('https://planet.questmaple.com/monsters', '혼벞'), link('https://maple.inven.co.kr/dataninfo/item/detail.php?code=2022449', '핑벞 참고값'), patch(705, '요괴벞'), link('https://maplelandhub.com/guides/planet-update-2026-11', '반레온벞'), link('https://planetdice.co.kr/guide/damage', '스공·마력 추정식'), link('https://planet-spec-up.vercel.app/', '버프 참고값')].join(' · ')}</p>
     <p>아란은 ${link('https://planet-helper.com/items/1442057', '보라색 서핑보드')} 95제 합공 114, 다른 직업은 타임리스 기본 수치에 20을 더한 예시입니다. 자료마다 수치가 다를 수 있으니 실제 무기 수치를 우선하세요. ${[link('https://mapleplanet.gg/items/1402046-타임리스-니플하임', '니플하임'), link('https://toolog.tistory.com/11?category=1349172', '궁수 무기'), link('https://planet-helper.com/items/1472068', '람피온'), link('https://www.maplezip.com/items/item-1482023', '에퀴녹스'), link('https://maplelandzzul.gg/timeless?tab=timeless', '타임리스 장비 참고')].join(' · ')}</p>
    </details>`;
     for (const el of root.querySelectorAll('select[data-wp]')) el.value = get(s, el.dataset.wp);
@@ -1032,29 +1034,6 @@ function createCombatPage(root, dps) {
       s.weapon === P.exampleWeapon(s.job) &&
       s.ammo === P.ammoExample(s.job);
     $('wpTotal').textContent = sample ? (s.job === '아란' ? '' : '타임리스 ') + weapon : '직접 입력';
-    const ammo = P.ammoName(s.job);
-    const weaponInfo = sample
-      ? s.job === '아란'
-        ? '보핑 예시 · 성장분 없이 합공'
-        : '예시 ' + P.timeless[weapon] + ' + 20'
-      : '무기 ' + fmt(s.weapon - s.ammo);
-    $('wpGear').textContent = ammo
-      ? weaponInfo +
-        ' + ' +
-        ammo +
-        ' ' +
-        fmt(s.ammo) +
-        ' = 합공 ' +
-        fmt(s.weapon) +
-        '. 윗작과 ' +
-        ammo +
-        '을 합쳐 입력하세요. ' +
-        ammo +
-        ' 수치는 세부 스탯에서 변경하며 공%에서 제외합니다.'
-      : (sample ? weaponInfo + ' = ' + s.weapon + ' · ' : '') +
-        '윗작을 포함한 무기 ' +
-        (magic ? '마력' : '공격력') +
-        '을 입력하세요. 잠재는 제외합니다.';
     const statLabel = P.jobs[s.job][0];
     const own = A.own;
     $('wpOwnInfo').textContent = [
@@ -1101,7 +1080,7 @@ function createCombatPage(root, dps) {
           ? fmt(
               Math.round((mw === s.self.mw ? A : SkillDPS.report(alt, d, a, { boss, phase2, holy }).a).index),
             )
-          : delta(P.change(P.calculate(P.candidate(alt), d, b), P.calculate(alt, d, a)));
+          : mwDelta.format(P.change(P.calculate(P.candidate(alt), d, b), P.calculate(alt, d, a))) + '%';
         return (
           '<button type="button" aria-pressed="' +
           (mw === s.self.mw) +
@@ -1131,15 +1110,14 @@ function createCombatPage(root, dps) {
       pct(setEffect + (s.guild.boss ? 5 : 0)) +
       ' · 방무 ' +
       pct(setEffect + (s.guild.ignore ? 10 : 0));
-    const sp = SkillCycle.speedModel(s);
+    const sp = SkillCycle.speedModel(spec);
     const fixed = dps ? report.fixed : SkillCycle.plan(spec).main.fixed;
     $('wpSpeedInfo').textContent =
       '기본 ' +
       sp.base +
       ' − 자체 ' +
       sp.booster +
-      ' − 윈부 ' +
-      sp.wind +
+      (dps ? ' − 윈부 ' + sp.wind : '') +
       ' → ' +
       sp.stage +
       '단계 · ' +
@@ -1307,12 +1285,9 @@ function createCombatPage(root, dps) {
     for (const b of root.querySelectorAll('[data-sharp]'))
       b.setAttribute('aria-pressed', b.dataset.sharp === s.buffs.sharp);
     for (const c of root.querySelectorAll('input[type=checkbox]')) c.checked = get(s, c.dataset.wp);
-    for (const k of ['wind', 'rage']) {
+    for (const k of dps ? ['wind', 'rage'] : ['rage']) {
       const el = root.querySelector('[data-wp="buffs.' + k + '"]');
-      const plan = SkillCycle.plan(dps ? s : { ...s, rotation: SkillCycle.initial(s.job) });
-      el.disabled =
-        isMage() ||
-        (!dps && k === 'wind' && plan.main.fixed && ((!plan.main.cool && !plan.auto) || plan.sub.fixed));
+      el.disabled = isMage();
       if (el.disabled) el.checked = false;
     }
   }
@@ -1357,9 +1332,10 @@ function createCombatPage(root, dps) {
       } catch {}
       if (!source?.[s.job]) return notify(s.job + '의 무기 잠재 탭에 저장된 스펙이 없어요.');
       undo = structuredClone(s);
-      const rotation = s.rotation;
       s = profile(s.job, source);
-      s.rotation = rotation;
+      s.rotation = undo.rotation;
+      s.buffs.wind = undo.buffs.wind;
+      s.effects.wind = undo.effects.wind;
       pageView();
       notify(s.job + ' 스펙을 불러왔어요. 스킬 설정은 유지했습니다.');
       return;
@@ -1442,7 +1418,7 @@ function createCombatPage(root, dps) {
         s.rotation.holyCharge = !SkillDPS.resistance({ boss, phase2, holy }).types.includes('성');
       }
       s.periodic = sample.periodic;
-      if (['바이퍼', '스트라이커'].includes(s.job)) s.buffs.wind = true;
+      if (dps && ['바이퍼', '스트라이커'].includes(s.job)) s.buffs.wind = true;
       pageView();
       return;
     }
@@ -1452,7 +1428,7 @@ function createCombatPage(root, dps) {
       s.buffs = {
         victory: yes ? (s.buffs.victory === 'none' ? 'pink' : s.buffs.victory) : 'none',
         sharp: yes ? 'full' : 'off',
-        wind: yes,
+        wind: dps ? yes : s.buffs.wind,
         rage: yes,
         spray: yes,
         echo: yes,

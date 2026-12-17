@@ -184,6 +184,7 @@ const Potential = (() => {
     beads: 5,
     pendant: 5,
     face: 0,
+    eye: 0,
     rings: 0,
     other: 0,
     total: null,
@@ -193,7 +194,7 @@ const Potential = (() => {
     const g = s.equip;
     return g.mode === 'manual'
       ? g.total - blessing(s)
-      : g.gloves + g.badge + g.beads + g.pendant + g.face + g.rings + g.other;
+      : g.gloves + g.badge + g.beads + g.pendant + g.face + g.eye + g.rings + g.other;
   }
   const oldCrit = {
     히어로: [15, 30],
@@ -382,10 +383,11 @@ const Potential = (() => {
     delete s.gear;
     const g = s.equip;
     g.face ??= 0;
+    g.eye ??= 0;
     g.rings ??= 0;
     if (
       !['parts', 'manual'].includes(g.mode) ||
-      !['gloves', 'badge', 'beads', 'pendant', 'face', 'rings', 'other'].every(
+      !['gloves', 'badge', 'beads', 'pendant', 'face', 'eye', 'rings', 'other'].every(
         (k) => Number.isFinite(g[k]) && g[k] >= 0 && g[k] <= 9999,
       ) ||
       (g.total != null && (!Number.isFinite(g.total) || g.total < 0 || g.total > 99999)) ||
