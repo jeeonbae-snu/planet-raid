@@ -1151,14 +1151,20 @@
   justify-content: flex-start;
 }
 #dpsPage .wpLineTitle { flex-wrap: wrap; }
-#dpsPage .wpLineTitle button[data-line-action="auto"] {
+#dpsPage .dpsPotentialMode {
+  display: flex;
   margin-left: auto;
-  padding: 3px 9px;
-  border-radius: 8px;
-  background: #222633;
-  color: var(--dim);
+  padding: 3px;
+  border-radius: 9px;
+  background: #11141e;
 }
-#dpsPage .wpLineTitle button[data-line-action="auto"][aria-pressed="true"] {
+#dpsPage .wpLineTitle .dpsPotentialMode button {
+  min-height: 32px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  color: var(--light);
+}
+#dpsPage .wpLineTitle .dpsPotentialMode button[aria-pressed="true"] {
   color: var(--mint);
   background: #173631;
 }

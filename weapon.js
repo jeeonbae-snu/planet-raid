@@ -861,7 +861,7 @@ function createCombatPage(root, dps) {
   function rebuild() {
     t = P.table(s.level, s.grade);
     candidateTable = swapping() ? P.table(s.swap.level, s.swap.grade) : t;
-    if (dps) SkillDPS.syncPotential(s, defense(), t);
+    if (dps) SkillDPS.syncPotential(s, boss, defense(), t);
     else groups = P.combinations(candidateTable);
     let adjusted = false;
     for (const k of ['current', 'target']) {
@@ -914,9 +914,11 @@ function createCombatPage(root, dps) {
         const label = j ? '비교 후보' : '현재 잠재';
         return (
           '<div class="wpLine"><div class="wpLineTitle"><strong>' +
-          label +
+          (dps ? h(boss) : label) +
           '</strong>' +
-          (dps ? '<button data-line-action="auto" aria-pressed="' + s.autoPotential + '">보스별 자동</button>' : '') +
+          (dps ? '<div class="dpsPotentialMode" role="group" aria-label="잠재 적용 방식">' +
+            '<button data-line-action="auto" aria-pressed="' + SkillDPS.autoPotential(s, boss) + '">보스별 자동</button>' +
+            '<button data-line-action="manual" aria-pressed="' + !SkillDPS.autoPotential(s, boss) + '">직접 설정</button></div>' : '') +
           '<button data-line-action="' +
           k +
           '">' +
@@ -1082,6 +1084,7 @@ function createCombatPage(root, dps) {
         <div><small>${count}타깃 합계 DPS</small><strong>${rounded(a.index)}</strong></div>
         <div class="wpMini"><span>파티·주기 버프 효과 ${gain(P.change(a, off))}</span><span>해제 시 ${rounded(off.index)} DPS</span></div>
       </div>
+      <p class="wpNote dpsCurrentLines">잠재 · ${SkillDPS.autoPotential(s, boss) ? '보스별 자동' : '직접 설정'} · ${lineList('current').map((o,i) => o ? h(o.text) : i === 2 ? '잡옵션' : '없음').join(' / ')}</p>
       ${parts.some((p) => p.summon) ? '<div class="wpRow"><b>본체 ' + fmt(bodyDps) + ' DPS</b><b>소환수 ' + fmt(petDps) + ' DPS</b></div>' : ''}
       ${critPanel}
       <div class="dpsMatch">
@@ -1462,7 +1465,7 @@ function createCombatPage(root, dps) {
       if (c.pick) boss = c.pick;
       arms = c.arm === 'arms';
       customDef = null;
-      if (dps && SkillDPS.syncPotential(s, defense(), t)) drawLines();
+      if (dps) rebuild();
       drawBoss();
       refresh();
       return;
@@ -1486,7 +1489,8 @@ function createCombatPage(root, dps) {
       if (!source?.[s.job]) return notify(s.job + '의 무기 잠재 탭에 저장된 스펙이 없어요.');
       undo = structuredClone(s);
       s = profile(s.job, source);
-      s.autoPotential = false;
+      s.dpsPotentials = structuredClone(undo.dpsPotentials);
+      SkillDPS.setPotentialMode(s, boss, false, s.current);
       s.rotation = undo.rotation;
       s.buffs.wind = undo.buffs.wind;
       s.effects.wind = undo.effects.wind;
@@ -1595,14 +1599,13 @@ function createCombatPage(root, dps) {
     }
     if (c.result !== undefined) return target(filtered[+c.result]);
     if (c.lineAction === 'target') return target(rows[0]);
-    if (dps && c.lineAction === 'auto') {
-      s.autoPotential = !s.autoPotential;
-      SkillDPS.syncPotential(s, defense(), t);
-      drawLines();
+    if (dps && (c.lineAction === 'auto' || c.lineAction === 'manual')) {
+      SkillDPS.setPotentialMode(s, boss, c.lineAction === 'auto');
+      rebuild();
     }
     if (c.lineAction === 'current') {
-      if (dps) s.autoPotential = false;
       s.current = ['', '', ''];
+      if (dps) SkillDPS.setPotentialMode(s, boss, false, s.current);
       drawLines();
     }
     refresh();
@@ -1624,7 +1627,7 @@ function createCombatPage(root, dps) {
     if (el.validity.valid) {
       if (el.id === 'wpDef') {
         customDef = el.valueAsNumber;
-        if (dps && SkillDPS.syncPotential(s, defense(), t)) drawLines();
+        if (dps && SkillDPS.autoPotential(s, boss)) rebuild();
       } else {
         edit();
         set(s, el.dataset.wp, el.valueAsNumber);
@@ -1649,11 +1652,12 @@ function createCombatPage(root, dps) {
     }
     if (el.dataset.line) {
       edit();
-      if (dps) {
-        s.autoPotential = false;
-        root.querySelector('[data-line-action="auto"]').setAttribute('aria-pressed', 'false');
-      }
       linesFor(el.dataset.line)[Number(el.dataset.i)] = el.value;
+      if (dps) {
+        SkillDPS.setPotentialMode(s, boss, false, s.current);
+        root.querySelector('[data-line-action="auto"]').setAttribute('aria-pressed', 'false');
+        root.querySelector('[data-line-action="manual"]').setAttribute('aria-pressed', 'true');
+      }
       el.className = 'wp' + (tableFor(el.dataset.line).byId.get(el.value)?.grade || 'N');
       $('wpNotice').textContent = '';
       refresh();
