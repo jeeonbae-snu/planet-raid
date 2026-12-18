@@ -64,7 +64,62 @@ const SkillDPS = (() => {
     }
     return { n, weight };
   }
+  // 이름, 속성, 마스터 공격력, 타수, 대상 상한, 지속 초, 기본 사용 여부, 예시 공격 간격(ms).
+  // 궁수 11/12 공지, 법사·해적·정령은 스킬 표. 공격 간격과 가동률은 실측이 아닌 입력값이다.
+  const summons = {
+    보우마스터: [['피닉스', '불', 600, 2, 4, 200]],
+    신궁: [['프리져', '얼음', 550, 2, 4, 200]],
+    '아크메이지(불·독)': [['엘퀴네스', '얼음', 270, 1, 3, 160]],
+    '아크메이지(썬·콜)': [['이프리트', '불', 300, 1, 3, 160]],
+    비숍: [['바하뮤트', '성', 230, 1, 3, 160]],
+    플레임위자드: [['이프리트', '불', 250, 1, 3, 120], ['플레임', '불', 20, 1, 1, 200, false]],
+    캡틴: [['서포트 옥토퍼스', '무속성', 500, 1, 1, 40], ['가비오타', '무속성', 450, 1, 1, 0, false, 5000]],
+    소울마스터: [['소울', '무속성', 40, 1, 1, 200, false]],
+    윈드브레이커: [['스톰', '무속성', 40, 1, 1, 200, false]],
+    나이트워커: [['다크니스', '무속성', 40, 1, 1, 200, false]],
+    스트라이커: [['라이트닝', '전기', 40, 1, 1, 200, false]],
+  };
+  function prepareSummons(s) {
+    const r = s.rotation;
+    const saved = r.summons;
+    r.summons = (summons[s.job] || []).map(([name, element, skill, hits, limit, duration, enabled = true, delay = 3000], i) => {
+      const p = saved?.[i]?.name === name ? saved[i] : {};
+      const check = (key, fallback, lo, hi) =>
+        Number.isInteger(p[key]) && p[key] >= lo && p[key] <= hi ? p[key] : fallback;
+      return {
+        name, duration, enabled: typeof p.enabled === 'boolean' ? p.enabled : enabled,
+        element: elements.includes(p.element) ? p.element : element,
+        skill: check('skill', skill, 1, 99999), hits: check('hits', hits, 1, 99),
+        limit: check('limit', limit, 1, 15), delay: check('delay', delay, duration ? 1 : 5000, 120000),
+        uptime: check('uptime', 100, 0, 100), rawHit: check('rawHit', 0, 0, 999999999),
+      };
+    });
+  }
+  // 본체 스킬의 크리·공속·속성 해제·추가타는 상속하지 않는다.
+  // 8/28 패치에 따라 소환수 방무 5%p를 플레이어 수치에 더한 뒤 보스 방어율에서 뺀다.
+  function summonPart(s, p, a, defense, count, rule) {
+    const magic = P.jobs[s.job][0] === 'INT';
+    const physical = !magic && p.element === '무속성';
+    const resisted = (physical && rule.physical) || rule.types.includes(p.element);
+    const multiplier = resisted ? 0.5 : 1;
+    const n = Math.min(count, p.limit), rate = 1000 / p.delay * (p.uptime / 100);
+    const left = Math.max(0, defense - a.ignore - 5);
+    const { naked, boosted, basicBoss, timing } = a.stages;
+    const rawHit = (power) => p.rawHit || (magic
+      ? ((power * power / 1000 + power) / 30 + a.primary / 200) * p.skill
+      : (a.primary * 2.5 + a.secondary) * p.skill / 100);
+    const value = (power, boss) => rawHit(power) * (1 + (basicBoss + a.total + boss) / 100) *
+      (1 - left / 100) * p.hits * n * rate;
+    const raw = P.averageDamage(value, naked, boosted, s.periodic.boss, timing);
+    const label = physical ? '물리' : p.element;
+    return {
+      ...p, summon: true, rate, n, left, raw, multiplier, damage: raw * multiplier,
+      normal: value(naked, 0) * multiplier, burst: value(boosted, s.periodic.boss) * multiplier,
+      status: label + (resisted ? ' 반감 50%' : ' 반감 없음') + ' · 남은 방어율 ' + Number(left.toFixed(2)) + '%',
+    };
+  }
   function prepare(s) {
+    prepareSummons(s);
     const names = cycle.labels(s.job);
     const r = s.rotation;
     cycle.upgrade(s.job, r);
@@ -167,10 +222,19 @@ const SkillDPS = (() => {
     const perSec = sum((p) => p.coeff * p.multiplier);
     const adjustedFixed = sum((p) => p.baseHits * p.rate * p.n * a.extraPerHit * p.charge * p.multiplier);
     const reduce = (value) => ((value - fixed) * perSec) / a.perSec + adjustedFixed;
+    const body = sum((p) => p.damage);
+    const pets = s.rotation.summons
+      .filter((p) => p.enabled && p.uptime > 0)
+      .map((p) => summonPart(s, p, a, defense, count, rule));
+    parts.push(...pets);
     const index = sum((p) => p.damage);
     for (const p of parts) p.share = index > 0 ? (100 * p.damage) / index : 0;
     return {
-      a: { ...a, index, perSec, normal: reduce(a.normal), burst: reduce(a.burst) },
+      body,
+      summon: index - body,
+      a: { ...a, index, perSec,
+        normal: reduce(a.normal) + sum((p) => p.normal || 0),
+        burst: reduce(a.burst) + sum((p) => p.burst || 0) },
       hits: sum((p) => p.n * p.rate * p.hits),
       parts,
       unreduced: sum((p) => p.raw),
@@ -234,6 +298,12 @@ const SkillDPS = (() => {
     const rotation = cycle.initial(s.job);
     const r = s.rotation,
       rule = resistance(target);
+    // 8/28 마스터 계수는 공통이지만 두 직업의 스트레이프 입력은 독립적으로 유지한다.
+    const strafe = cycle.labels(s.job).indexOf('스트레이프');
+    if (strafe >= 0) {
+      const { skill, hits } = r.book[strafe];
+      Object.assign(rotation.book[strafe], { skill, hits });
+    }
     // 잠재 비교에는 윈드 부스터를 적용하지 않는다. DPS 탭의 설정은 그대로 둔다.
     const base = { ...s, buffs: { ...s.buffs, wind: false }, rule, rotation };
     const key = s.self.weaponSkill;
@@ -273,7 +343,7 @@ const SkillDPS = (() => {
     const values = Array.from({ length: 15 }, (_, i) => {
       const results = specs.map((s) => evaluate(s, defense, lines, true, target, i + 1));
       const options = results.map(({ parts, a }, index) => ({
-        name: parts.map((p) => p.name).join(' + '),
+        name: parts.filter((p) => !p.summon).map((p) => p.name).join(' + '),
         total: a.index,
         primary: variants[index].primary,
         secondary: variants[index].secondary,

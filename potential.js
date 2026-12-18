@@ -146,7 +146,41 @@ const Potential = (() => {
     ['나이트로드', '나이트워커'].includes(job) ? '표창' : job === '캡틴' ? '불릿' : '';
   const ammoExample = (job) => ({ 표창: 28, 불릿: 20 })[ammoName(job)] || 0;
   const exampleLevel = (job) => (job === '아란' ? 95 : 120);
-  const exampleWeapon = (job) => (job === '아란' ? 114 : timeless[jobs[job][3]] + 20 + ammoExample(job));
+  const swords = {
+    one: { label: '한손검', name: '엑서큐서너스', factor: 4, speed: 5 },
+    two: { label: '두손검', name: '니플하임', factor: 4.6, speed: 6 },
+  };
+  const defaultHand = (job) => job === '팔라딘' ? 'one' : ['히어로', '소울마스터'].includes(job) ? 'two' : '';
+  const exampleWeapon = (job, hand = defaultHand(job)) =>
+    job === '아란' ? 114 : timeless[hand ? swords[hand].name : jobs[job][3]] + 20 + ammoExample(job);
+  const validSword = (o) => o && ['weapon', 'weaponStat', 'factor', 'speed'].every((k) =>
+    Number.isFinite(o[k]) && o[k] >= (k === 'weaponStat' ? 0 : k === 'factor' ? 0.01 : 1) && o[k] <= 99999)
+    && o.factor <= 20 && Number.isInteger(o.speed) && o.speed >= 2 && o.speed <= 9;
+  function restoreSword(s) {
+    const hand = defaultHand(s.job);
+    for (const w of [s, s.swap]) {
+      if (!w) continue;
+      if (!hand) delete w.hand;
+      else if (!Object.hasOwn(swords, w.hand)) w.hand = w === s ? hand : s.hand;
+      if (!hand || !validSword(w.otherSword)) delete w.otherSword;
+    }
+  }
+  // 공·주스탯·상수·공속은 검별로, 레벨·잠재는 현재/후보별로 유지한다.
+  function switchSword(s, hand, swap = false) {
+    const w = swap ? s.swap : s;
+    if (!defaultHand(s.job) || !w || !Object.hasOwn(swords, hand) || hand === w.hand) return;
+    const { weapon, weaponStat, speed, factor } = swap ? candidate(s) : s;
+    const saved = w.otherSword;
+    w.otherSword = { weapon, weaponStat, speed, factor };
+    const next = saved || (swap ? (s.hand === hand ? s : s.otherSword) : null);
+    w.hand = hand;
+    w.weapon = next?.weapon ?? exampleWeapon(s.job, hand);
+    w.weaponStat = next?.weaponStat ?? 0;
+    if (!swap) {
+      w.factor = next?.factor ?? swords[hand].factor;
+      w.speed = next?.speed ?? swords[hand].speed;
+    }
+  }
   function applyBoard(s) {
     if (s.job !== '아란') return;
     s.level = exampleLevel(s.job);
@@ -312,6 +346,40 @@ const Potential = (() => {
     booster: !!cycle.boostNames[job],
     steps: job === '에반' ? 3 : job === '비숍' ? 0 : 2,
   });
+  const shieldSlot = (s) => s.hand === 'one' || s.job === '섀도어' || jobs[s.job][0] === 'INT';
+  function additionalGear(job, enabled = true) {
+    return {
+      ...(defaultHand(job) || job === '섀도어' || jobs[job][0] === 'INT'
+        ? { shield: { enabled, stat: 20, pct: 21 } } : {}),
+      ...(job === '에반' ? { dragon: { enabled, stat: 60 } } : {}),
+    };
+  }
+  function restoreGearStats(s) {
+    // 이전 프리셋에서 직접 입력한 합계는 추가 장비를 포함할 수 있다.
+    const example = s.main === outfitStat(s.outfit) && s.mainPct === 180;
+    const defaults = additionalGear(s.job, example || s.hand === 'two');
+    for (const k of ['shield', 'dragon']) {
+      if (!defaults[k]) {
+        delete s[k];
+        continue;
+      }
+      const previous = s[k];
+      s[k] = defaults[k];
+      if (typeof previous?.enabled === 'boolean') s[k].enabled = previous.enabled;
+      for (const field of k === 'shield' ? ['stat', 'pct'] : ['stat']) {
+        const v = previous?.[field];
+        if (Number.isInteger(v) && v >= 0 && v <= (field === 'pct' ? 100 : 9999)) s[k][field] = v;
+      }
+    }
+  }
+  function gearStats(s) {
+    const shield = shieldSlot(s) && s.shield?.enabled;
+    const dragon = s.job === '에반' && s.dragon?.enabled;
+    return {
+      flat: (shield ? s.shield.stat : 0) + (dragon ? s.dragon.stat : 0),
+      pct: shield ? s.shield.pct : 0,
+    };
+  }
   function restoreEquipment(p) {
     const s = migrateCombat(migrateWeapon(p));
     const defaults = selfDefaults(s.job);
@@ -376,6 +444,8 @@ const Potential = (() => {
         w.lines.length !== 3)
     )
       delete s.swap;
+    restoreSword(s);
+    restoreGearStats(s);
     const oldDefault = jobs[s.job][0] === 'INT' ? 90 : 68;
     if (!s.equip) {
       s.equip = gearDefaults();
@@ -408,11 +478,13 @@ const Potential = (() => {
     return {
       job,
       outfit,
+      ...(defaultHand(job) ? { hand: defaultHand(job) } : {}),
       level: exampleLevel(job),
       ...(job === '아란' ? { boardRevision: true } : {}),
       grade: 'U',
       weapon: exampleWeapon(job),
       equip: gearDefaults(),
+      ...additionalGear(job),
       bless: 32,
       ammo: ammoExample(job),
       extra: 0,
@@ -490,6 +562,13 @@ const Potential = (() => {
     const active = s.self.snow === 'on' || (s.self.snow === 'auto' && on > off);
     return { active, on, off, ice, physical, raw: active ? 1.1 : 1, net: active ? on : off };
   }
+  function averageDamage(damage, naked, boosted, boss, tm) {
+    const overlap = Math.min(tm.power, tm.boss);
+    return damage(boosted, boss) * overlap +
+      damage(boosted, 0) * (tm.power - overlap) +
+      damage(naked, boss) * (tm.boss - overlap) +
+      damage(naked, 0) * (1 - Math.max(tm.power, tm.boss));
+  }
   function calculate(s, defense, lines = [], enabled = true) {
     const [stat, second] = jobs[s.job],
       magic = stat === 'INT';
@@ -500,11 +579,12 @@ const Potential = (() => {
     for (const o of lines) if (o) p[o.key] = (p[o.key] || 0) + o.value;
     const amount = (k) => p[k] || 0;
     const mw = warrior(s);
-    const statValue = (key, start, pct, flat = 0) =>
+    const statValue = (key, start, pct, flat = 0, addedPct = 0) =>
       (start / mult(pct) + (mw[key] || 0) + flat + amount(key) + amount('all')) *
-        mult(pct + amount(key + 'Pct') + amount('allPct')) +
+        mult(pct + addedPct + amount(key + 'Pct') + amount('allPct')) +
       ab[key];
-    const rawMain = statValue(stat, s.main, s.mainPct, s.weaponStat);
+    const added = gearStats(s);
+    const rawMain = statValue(stat, s.main, s.mainPct, s.weaponStat + added.flat, added.pct);
     const primary = magic ? Math.floor(rawMain + 1e-9) : rawMain;
     const secondary =
       (second ? statValue(second, s.sub, s.subPct) : 0) +
@@ -559,16 +639,12 @@ const Potential = (() => {
     // 마법 스킬의 기본 공격력은 퍼센트가 아니므로 정규화한 계수를 원래 단위로 되돌린다.
     const damage = (x, y) =>
       base(x) * mult(basicBoss + total + y) * (1 - left / 100) * perSec * (magic ? 100 : 1) + extra;
-    const overlap = Math.min(tm.power, tm.boss);
     const burst = damage(boosted, a.boss),
       normal = damage(naked, 0);
-    const index =
-      burst * overlap +
-      damage(boosted, 0) * (tm.power - overlap) +
-      damage(naked, a.boss) * (tm.boss - overlap) +
-      normal * (1 - Math.max(tm.power, tm.boss));
+    const index = averageDamage(damage, naked, boosted, a.boss, tm);
     return {
       power,
+      stages: { naked, boosted, basicBoss, timing: tm },
       critical,
       source: {
         weaponCrit: amount('crit'),
@@ -591,6 +667,7 @@ const Potential = (() => {
       selfFactor,
       extraPerHit: ab.bonus * selfFactor,
       primary,
+      added,
       mw,
       secondary,
       crit,
@@ -608,6 +685,7 @@ const Potential = (() => {
   function toggleSwap(s) {
     if (!s.swap)
       s.swap = {
+        ...(s.hand ? { hand: s.hand } : {}),
         level: s.level,
         weapon: s.weapon,
         weaponStat: s.weaponStat,
@@ -620,7 +698,13 @@ const Potential = (() => {
   function candidate(s) {
     if (!s.swap?.enabled) return s;
     const { level, weapon, weaponStat, grade, lines } = s.swap;
-    return { ...s, level, weapon, weaponStat, grade, target: lines };
+    const next = { ...s, level, weapon, weaponStat, grade, target: lines };
+    const hand = s.swap.hand;
+    if (s.hand && hand && s.hand !== hand) {
+      const { factor, speed } = s.otherSword ?? swords[hand];
+      Object.assign(next, { hand, factor, speed });
+    }
+    return next;
   }
   const change = (x, y) => 100 * (x.index / y.index - 1);
   function rank(s, def, groups, base) {
@@ -664,6 +748,10 @@ const Potential = (() => {
     warrior,
     exampleLevel,
     exampleWeapon,
+    swords,
+    switchSword,
+    gearStats,
+    shieldSlot,
     applyBoard,
     ammoName,
     ammoExample,
@@ -679,6 +767,7 @@ const Potential = (() => {
     outfitStat,
     sample,
     timing,
+    averageDamage,
     calculate,
     rank,
     change,
