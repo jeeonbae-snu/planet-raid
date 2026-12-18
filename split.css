@@ -208,7 +208,7 @@
   margin-top: 16px;
 }
 .spSettings {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   gap: 15px;
   margin-top: 16px;
 }
@@ -636,11 +636,11 @@
 }
 .spPreference label { flex: 0 1 180px; }
 .spPreference span { flex: 1 1 220px; line-height: 1.5; font-size: .875rem; color: var(--light); }
-#splitModal:has(.spShareTabs) { width: min(760px, 96vw); }
-.spShareTabs, .spShareButtons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.spShareTabs button, .spShareButtons button { flex: 1 1 auto; min-height: 44px; }
-.spShareTabs [aria-pressed="true"] { background: #173533; border-color: var(--mint); color: var(--mint); }
-#spScope, #spShareStatus { line-height: 1.5; font-size: .9rem; margin: 12px 0; word-break: keep-all; }
+#splitModal:has(.spShareButtons) { width: min(760px, 96vw); }
+#splitModal:has(.spShareButtons)::backdrop { background: #0d1019; }
+.spShareButtons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.spShareButtons button { flex: 1 1 auto; min-height: 44px; }
+#spShareStatus { line-height: 1.5; font-size: .9rem; margin: 12px 0; word-break: keep-all; }
 #spShareStatus { color: var(--mint); }
 .spPreview { max-height: 46dvh; overflow: auto; border-radius: 12px; }
 #spImage:not([hidden]) { display: block; width: 100%; height: auto; }
@@ -653,3 +653,18 @@
 }
 #spContext div { flex:1 1 260px; color:var(--mint); overflow-wrap:anywhere; }
 #spCheck summary { cursor: pointer; }
+#spPrivate {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+#spPrivate > summary { cursor: pointer; color: #c4cde1; font-size: .95rem; }
+.spPersonalSettings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+#spPrivateTotals { max-width: 520px; margin: 12px 0 0; }
+#spPrivateTotals .spTotal strong { font-size: 1.45rem; }
+@media (max-width: 800px) { .spSettings .spStep { grid-column: 1/-1; } }

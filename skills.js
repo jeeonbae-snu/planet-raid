@@ -1,5 +1,5 @@
 'use strict';
-// 타깃 1개 기준 예시. 계수, 타수, 공속 적용 전 동작 시간(ms), 쿨타임(초), 공속 고정 순서.
+// 계수, 타수, 공속 적용 전 동작(ms), 쿨(초), 공속 고정, 충전(ms), 후딜(ms).
 const SkillCycle = (() => {
   const presets = {
     히어로: [
@@ -33,14 +33,14 @@ const SkillCycle = (() => {
     신궁: [
       ['스나이핑', 1500, 2, 900, 4],
       ['스트레이프', 120, 4, 900],
-      ['피어싱', 850, 1, 1260],
+      ['피어싱', 850, 1, 870, 0, false, 2000],
     ],
     나이트로드: [
       ['트리플 스로우', 150, 3, 720],
       ['럭키 세븐', 150, 2, 720],
     ],
     섀도어: [
-      ['암살', 250, 7, 1560], // 210 × 5 + 350 × 2, 다크 사이트 미사용
+      ['암살', 250, 7, 1830, 0, false, 0, 390], // 210 × 5 + 350 × 2, 은신 준비는 별도
       ['부메랑 스텝', 500, 2, 810, 1],
       ['새비지 블로우', 80, 6, 720],
     ],
@@ -119,11 +119,14 @@ const SkillCycle = (() => {
   const rows = (job) => (additions[job] ? [...presets[job], additions[job]] : presets[job]);
   function initial(job) {
     const book = [...rows(job), ['직접 입력 A', 250, 1, 720], ['직접 입력 B', 150, 2, 750]].map(
-      ([, skill, hits, delay, cool = 0, fixed = false]) => ({ skill, hits, delay, cool, fixed }),
+      ([, skill, hits, delay, cool = 0, fixed = false, chargeMs = 0, recoveryMs = 0]) =>
+        ({ skill, hits, delay, cool, fixed, chargeMs, recoveryMs }),
     );
     return {
       book,
       skillRevision: 1,
+      timingRevision: 1,
+      ...(job === '섀도어' ? { darkSight: true, sightMs: 240 } : {}),
       primary: job === '바이퍼' ? 'auto' : ['신궁', '플레임위자드'].includes(job) ? '1' : '0',
       secondary: job === '신궁' ? '0' : job === '플레임위자드' ? '2' : '1',
       useSnipe: true,
@@ -156,6 +159,29 @@ const SkillCycle = (() => {
         r.secondary = '2';
       }
       r.skillRevision = 1;
+    }
+    // 이전의 합산 시간은 예시와 일치하는 경우에만 분해한다. 사용자가 직접 잰 주기는 보존한다.
+    const validMs = (n) => Number.isInteger(n) && n >= 0 && n <= 120000;
+    if (!r.timingRevision) {
+      for (const [who, i, old] of [['신궁', 2, 1260], ['섀도어', 0, 1560]]) {
+        if (job !== who || !r.book[i]) continue;
+        const sk = r.book[i];
+        const legacy = sk.delay === old && !sk.fixed && sk.chargeMs == null && sk.recoveryMs == null;
+        if (legacy) {
+          const { delay, chargeMs, recoveryMs } = initial(job).book[i];
+          Object.assign(sk, { delay, chargeMs, recoveryMs });
+        }
+        if (job === '섀도어') r.darkSight ??= legacy;
+      }
+      r.timingRevision = 1;
+    }
+    for (const sk of r.book) {
+      if (!validMs(sk.chargeMs)) sk.chargeMs = 0;
+      if (!validMs(sk.recoveryMs)) sk.recoveryMs = 0;
+    }
+    if (job === '섀도어') {
+      r.darkSight = r.darkSight === true;
+      if (!validMs(r.sightMs)) r.sightMs = 240;
     }
     if (r.useSnipe === undefined) {
       if (job === '신궁' && r.primary === '0' && r.secondary === '1') {
@@ -194,6 +220,22 @@ const SkillCycle = (() => {
     const wind = enabled && s.buffs.wind && !magic ? s.effects.wind : 0;
     return { base: s.speed, booster, wind, stage: Math.max(2, s.speed - booster - wind) };
   }
+  const usesSight = (s, i) => s.job === '섀도어' && i === 0 && s.rotation.darkSight;
+  function actionTime(s, i, speed) {
+    const sk = s.rotation.book[i];
+    const charge = sk.chargeMs ?? 0, recovery = sk.recoveryMs ?? 0;
+    const setup = usesSight(s, i) ? s.rotation.sightMs : 0;
+    // 구버전 동작표의 단계별 시간이 있는 기본값에만 사용. 전체 시간을 직접 넣고 고정할 수도 있다.
+    const reference = s.job === '신궁' && i === 2 && sk.delay === 870
+      ? [630, 690, 720, 780, 870] : s.job === '섀도어' && i === 0 && sk.delay === 1830
+        ? [1380, 1500, 1620, 1710] : [];
+    const motion = sk.fixed ? sk.delay :
+      (reference[speed - 2] ?? Math.ceil((sk.delay * (10 + speed)) / 480) * 30);
+    const total = setup + charge + motion + recovery;
+    // 충전·은신을 끝내고 공격할 때 쿨이 시작되므로, 동작·후딜과 쿨은 겹칠 수 있다.
+    const repeat = setup + charge + Math.max(motion + recovery, sk.cool * 1000);
+    return { charge, setup, motion, recovery, total, repeat };
+  }
   function plan(s, enabled = true) {
     const r = s.rotation,
       isViper = s.job === '바이퍼',
@@ -203,15 +245,15 @@ const SkillCycle = (() => {
     const main = r.book[p],
       sub = r.book[q];
     const speed = speedModel(s, enabled).stage;
-    const time = (sk) => (sk.fixed ? sk.delay : Math.ceil((sk.delay * (10 + speed)) / 480) * 30);
-    const t = time(main),
-      u = time(sub);
+    const mainTime = actionTime(s, p, speed), subTime = actionTime(s, q, speed);
+    const t = mainTime.total, u = subTime.total;
     // 스나이핑을 쿨마다 한 번 삽입하고, 남은 시간에 끝낼 수 있는 주력기 횟수를 센다.
     const snipe = snipePair(s.job, r) && r.useSnipe !== false && sub.cool > 0;
-    const [first, fill, start, each] = snipe ? [sub, main, u, t] : [main, sub, t, u];
-    const cycle = Math.max(start, first.cool * 1000);
+    const [first, fill] = snipe ? [subTime, mainTime] : [mainTime, subTime];
+    const start = first.total, each = fill.total;
+    const cycle = first.repeat;
     const wait = Math.max(0, cycle - start);
-    const uPeriod = Math.max(each, fill.cool * 1000);
+    const uPeriod = fill.repeat;
     const limit =
       p === q || (snipePair(s.job, r) && !snipe) || wait < each ? 0 : 1 + Math.floor((wait - each) / uPeriod);
     const count = r.manual ? Math.min(limit, r.casts) : limit;
@@ -232,6 +274,8 @@ const SkillCycle = (() => {
       mainRate: snipe ? subRate : mainRate,
       subRate: snipe ? mainRate : subRate,
       speed,
+      mainTime,
+      subTime,
       delay: t,
       subDelay: u,
     };
@@ -252,7 +296,7 @@ const SkillCycle = (() => {
     const finishChance = fist ? 100 : finish ? Math.min(100, chance + 90) : 0;
     const criticalHits = ((sk.hits - finish) * normal + finish * finishChance) / 100;
     const average = (100 * criticalHits) / sk.hits;
-    const coefficient = (sk.hits * sk.skill + criticalHits * cd) / 100;
+    const coefficient = (sk.hits * sk.skill + criticalHits * cd) / 100 * (usesSight(s, i) ? 2.5 : 1);
     return { chance, excess: raw - chance, cd, evade, finish, finishChance, average, coefficient };
   }
   function criticalPlan(s, plan, rawCrit, cd) {
@@ -262,6 +306,6 @@ const SkillCycle = (() => {
     return { main, sub, perSec };
   }
   const damage = (s, plan, crit, cd) => criticalPlan(s, plan, crit, cd).perSec;
-  return { initial, labels, plan, damage, criticalPlan, evadeSkills, upgrade, snipePair, boostNames, speedModel };
+  return { initial, labels, plan, actionTime, damage, criticalPlan, evadeSkills, upgrade, snipePair, boostNames, speedModel };
 })();
 if (typeof module !== 'undefined') module.exports = SkillCycle;

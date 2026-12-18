@@ -67,9 +67,9 @@ const Split = (() => {
     const gross = sum(sales, (s) => s.price);
     const saleFee = sum(sales, (s) => s.fee);
     const net = gross - saleFee;
-    const rows = model.people.map((p, i) => ({
+    const rows = model.people.map((p) => ({
       id: p.id,
-      name: p.name.trim() || '공대원 ' + (i + 1),
+      name: displayName(model, p),
       weight: hundredths(p.weight, '분배 비율'),
       way: p.id === model.holder ? 'hold' : p.way,
       advance: 0n,
@@ -159,55 +159,52 @@ const Split = (() => {
       balance,
     };
   }
-  // 화면의 정산 결과에서 공개할 항목만 추려 텍스트와 PNG에 동일하게 사용한다.
-  function statement(model, x, full = false) {
-    const names = { hold: '직접 보유', trade: '직거래', mail: '택배', free: '수수료 없음',
-      net: '실수령액', auction: '경매장', custom: '직접 설정' };
-    const title = full ? '전체 정산표' : '공대원 송금표';
-    const members = x.rows.filter((r) => r.weight > 0n);
-    const equal = members.every((r) => r.weight === members[0].weight);
-    const head = [
-      '분배 ' + members.length + '명 · 수수료 ' + (model.mode === 'shared' ? '공동 부담' : '각자 부담'),
-      '판매 실수령 ' + fmt(x.net) + ' · 비용 ' + fmt(x.cost) + ' · 송금 수수료 및 기본료 ' + fmt(x.transferFee + x.postage),
-      '분배 대상 ' + fmt(x.budget) + ' 메소' +
-        (equal && model.mode === 'individual' ? ' · 1인당 ' + fmt(x.budget / BigInt(members.length)) + ' 메소 (송금 전)' : ''),
-    ];
-    const details = [];
-    model.items.forEach((it, i) => {
-      if (model.items.length === 1 && it.method === 'net' && !it.name?.trim()) return;
-      const sale = x.sales[i];
-      if (sale.price) details.push((it.name?.trim() || '판매 ' + (i + 1)) + ' · ' + names[it.method] +
-        ' ' + fmt(sale.price) + ' · 판매 수수료 ' + fmt(sale.fee));
-    });
-    model.costs.forEach((c, i) => {
-      const payer = x.rows.find((r) => r.id === c.payer);
-      if (x.expenses[i]) details.push((c.label || '비용') + ' ' + c.qty + '개 · ' + fmt(x.expenses[i]) +
-        (full ? ' (' + (payer?.name || '판매금에서 지출') + ')' : ''));
-    });
-    const rows = x.rows.filter((r) => full || r.way !== 'hold').map((r) => {
+  // 공유 자료에는 명단에서 송금할 사람의 정보만 담는다. 원본 정산은 내 수입·검산에 그대로 쓴다.
+  function leaderId(model) {
+    const includes = (id) => id && model.people.some((p) => p.id === id);
+    if (includes(model.mine)) return model.mine;
+    if (includes(model.leader)) return model.leader;
+    // 예전 수동 정산에서 '나'로 시작한 뒤 판매금 보유자만 변경한 경우.
+    if (model.leader == null && model.people[0]?.name?.trim() === '나') return model.people[0].id;
+    return model.holder;
+  }
+  function privateRow(model, id) {
+    return id === model.holder || id === leaderId(model);
+  }
+  function displayName(model, p) {
+    if (p.name.trim()) return p.name.trim();
+    if (p.id === model.holder) return '판매금 보유자';
+    if (p.id === leaderId(model)) return '공대장';
+    const i = model.people.filter((m) => !privateRow(model, m.id)).findIndex((m) => m.id === p.id);
+    return '공대원 ' + (i + 1);
+  }
+  function recipients(model, x) {
+    return x.rows.filter((r) => !privateRow(model, r.id) && r.way !== 'hold' && r.send > 0n);
+  }
+  function statement(model, x) {
+    const names = { trade: '직거래', mail: '택배', free: '수수료 없음' };
+    const title = '공대원 송금표';
+    const rows = recipients(model, x).map((r) => {
       const info = [
         names[r.way],
-        !equal || !r.weight ? '비율 ' + Number(r.weight) / 100 : '',
         r.advance ? '선지출 ' + fmt(r.advance) : '',
         r.postage ? '기본료 ' + fmt(r.postage) : '',
         r.tax ? '수수료 ' + fmt(r.tax) : '',
       ].filter(Boolean).join(' · ');
-      return { name: r.name, info, send: r.way === 'hold' ? '—' : fmt(r.send),
-        received: fmt(r.received), profit: fmt(r.profit) };
+      return { name: r.name, info, send: fmt(r.send), received: fmt(r.received), profit: fmt(r.profit) };
     });
-    const footer = full
-      ? ['총 순수익 ' + fmt(x.profit) + ' · 잔액 ' + fmt(x.remainder), '보유자 지갑 차감 합계 ' + fmt(x.payout) + ' 메소']
-      : ['판매금 보유자는 별도 송금이 없어 제외했습니다.'];
-    const context = model.context?.label || '';
-    const text = ['[Planet Raid · ' + title + ']', context, ...head, ...details,
-      ...rows.map(r => r.name + ' [' + r.info + '] ' + (r.send === '—' ? '' : '입력 ' + r.send + ' · ') +
-        '실수령 ' + r.received + ' · 순수익 ' + r.profit), ...footer].filter(Boolean).join('\n');
-    return { title, context, head, details, rows, footer, text };
+    // 일정 제목·판매 항목·비용명은 닉네임이 섞일 수 있는 자유 입력값이다.
+    const context = model.context?.shareLabel || '';
+    const count = '송금 ' + rows.length + '명 · 메소';
+    const text = ['[Planet Raid · ' + title + ']', context, count,
+      ...rows.map(r => r.name + ' [' + r.info + '] 입력 ' + r.send +
+        ' · 실수령 ' + r.received + ' · 순수익 ' + r.profit)].filter(Boolean).join('\n');
+    return { title, context, count, rows, text };
   }
   // 같은 반복 일정도 주마다 별도 정산이며 일반 정산에 덮어쓰지 않는다.
   function draftKey(event) {
     return 'planet-raid.split.v1' + (event ? '/' + event.w + '/' + event.id : '');
   }
-  return { draftKey, statement, defaults, money, fmt, settings, charge, grossFor, calculate };
+  return { draftKey, statement, leaderId, privateRow, displayName, recipients, defaults, money, fmt, settings, charge, grossFor, calculate };
 })();
 if (typeof module !== 'undefined') module.exports = Split;

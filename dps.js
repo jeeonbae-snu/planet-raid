@@ -118,6 +118,21 @@ const SkillDPS = (() => {
       status: label + (resisted ? ' 반감 50%' : ' 반감 없음') + ' · 남은 방어율 ' + Number(left.toFixed(2)) + '%',
     };
   }
+  const swordCharges = {
+    flameCharge: ['플레임', '불', 1.4],
+    blizzardCharge: ['블리자드', '얼음', 1.1],
+    holyCharge: ['홀리', '성', 1.5],
+  };
+  function chooseCharge(r, key) {
+    for (const k of Object.keys(swordCharges)) r[k] = k === key;
+  }
+  function chargeInfo(r) {
+    const main = Object.keys(swordCharges).find(k => r[k] === true) ?? (r.holyCharge == null ? 'holyCharge' : '');
+    const thunder = r.thunderCharge !== false;
+    const types = main ? [swordCharges[main][1]] : [];
+    if (thunder) types.push('전기');
+    return { main, types, multiplier: (main ? swordCharges[main][2] : 1) * (thunder ? 1.25 : 1) };
+  }
   function prepare(s) {
     prepareSummons(s);
     const names = cycle.labels(s.job);
@@ -136,9 +151,11 @@ const SkillDPS = (() => {
       r.berserk = r.berserk !== false;
     }
     r.resetElement = r.resetElement ?? isMage(s.job);
-    r.holyCharge = r.holyCharge ?? true;
-    r.thunderCharge = r.thunderCharge ?? true;
-    if (s.job === '팔라딘' && !r.thunderCharge && !r.holyCharge) {
+    if (s.job !== '팔라딘') return;
+    const info = chargeInfo(r);
+    chooseCharge(r, info.main);
+    r.thunderCharge = r.thunderCharge !== false;
+    if (!info.types.length) {
       if (names[r.primary] === '어드밴스드 차지') r.primary = '0';
       if (r.primary === r.secondary || names[r.secondary] === '어드밴스드 차지')
         r.secondary = r.primary === '0' ? '1' : '0';
@@ -163,15 +180,13 @@ const SkillDPS = (() => {
   }
   function attack(s, skill, rule) {
     const r = s.rotation;
-    const pal = s.job === '팔라딘',
-      electric = pal && r.thunderCharge,
-      holy = pal && r.holyCharge;
-    const charge = (electric ? 1.25 : 1) * (holy ? 1.5 : 1) * (s.job === '다크나이트' && r.berserk ? 2 : 1);
-    const types = pal ? [...(holy ? ['성'] : []), ...(electric ? ['전기'] : [])] : [skill.element];
+    const sword = s.job === '팔라딘' ? chargeInfo(r) : null;
+    const charge = sword?.multiplier ?? (s.job === '다크나이트' && r.berserk ? 2 : 1);
+    const types = sword ? sword.types : [skill.element];
     if (s.job === '아란') types.splice(0, types.length, P.snowCharge(s).active ? '얼음' : '무속성');
     const blocked = types.filter((el) => rule.types.includes(el));
     const reset = isMage(s.job) && r.resetElement && blocked.length > 0;
-    const physical = P.jobs[s.job][0] !== 'INT' && !electric && !holy;
+    const physical = P.jobs[s.job][0] !== 'INT' && !sword?.types.length;
     const reasons = [...(physical && rule.physical ? ['물리'] : []), ...(reset ? [] : blocked)];
     const element = types.filter((x) => x !== '무속성').join('·') || (physical ? '물리' : '무속성');
     const multiplier = reasons.length ? 0.5 : 1;
@@ -210,6 +225,7 @@ const SkillDPS = (() => {
           rate,
           baseHits: sk.hits,
           hits: sk.hits * (a.own.shadow ? 2 : 1),
+          timing: main ? plan.mainTime : plan.subTime,
           delay: main ? plan.delay : plan.subDelay,
           ...effect,
           coeff: coeff * effect.charge * weight,
@@ -275,7 +291,7 @@ const SkillDPS = (() => {
     for (const [i, name] of names.slice(0, -2).entries()) {
       if (['패닉', '생츄어리', '플레임 기어', '스나이핑'].includes(name)) continue;
       if (job === '바이퍼' && i < 2) continue;
-      if (name === '어드밴스드 차지' && !r.holyCharge && !r.thunderCharge) continue;
+      if (name === '어드밴스드 차지' && !chargeInfo(r).types.length) continue;
       add(String(i), job === '신궁' ? '0' : job === '바이퍼' ? '1' : i === 0 ? '1' : '0');
     }
     return candidates;
@@ -289,7 +305,7 @@ const SkillDPS = (() => {
     const choices = [{ key: 'default', name: sequence }];
     names.slice(0, -2).forEach((name, i) => {
       if (r.book[i].cool || ['패닉', '플레임 기어'].includes(name) || name === sequence) return;
-      if (name === '어드밴스드 차지' && s.rotation.holyCharge === false && s.rotation.thunderCharge === false) return;
+      if (name === '어드밴스드 차지' && !chargeInfo(s.rotation).types.length) return;
       choices.push({ key: String(i), name: name + ' 단독' });
     });
     return choices;
@@ -298,6 +314,10 @@ const SkillDPS = (() => {
     const rotation = cycle.initial(s.job);
     const r = s.rotation,
       rule = resistance(target);
+    if (s.job === '섀도어') {
+      rotation.darkSight = r.darkSight ?? true;
+      rotation.sightMs = r.sightMs ?? 240;
+    }
     // 8/28 마스터 계수는 공통이지만 두 직업의 스트레이프 입력은 독립적으로 유지한다.
     const strafe = cycle.labels(s.job).indexOf('스트레이프');
     if (strafe >= 0) {
@@ -320,14 +340,7 @@ const SkillDPS = (() => {
       return modeSpec(base, r.achilles);
     }
     if (s.job === '팔라딘') {
-      const effect = attack(
-        {
-          ...s,
-          rotation: { ...r, holyCharge: r.holyCharge !== false, thunderCharge: r.thunderCharge !== false },
-        },
-        rotation.book[0],
-        rule,
-      );
+      const effect = attack(s, rotation.book[0], rule);
       base.weaponFactor = effect.charge * effect.multiplier;
     }
     return base;
@@ -399,6 +412,6 @@ const SkillDPS = (() => {
     }
     return { one: gain(1), points: line.value, line: gain(line.value) };
   }
-  return { weaponSpec, weaponChoices, distributed, key, weaponKey, read, report, prepare, elements, resistance, isMage, criticalGain };
+  return { swordCharges, chooseCharge, chargeInfo, weaponSpec, weaponChoices, distributed, key, weaponKey, read, report, prepare, elements, resistance, isMage, criticalGain };
 })();
 if (typeof module !== 'undefined') module.exports = SkillDPS;

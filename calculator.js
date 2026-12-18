@@ -27,6 +27,7 @@ const Calculator = (() => {
       people,
       defaultWay,
       holder: people[0].id,
+      leader: people[0].id,
       mode: 'individual',
       fees,
     };
@@ -49,6 +50,7 @@ const Calculator = (() => {
         const pref = preferences();
         if (['mail','trade','free'].includes(pref.defaultWay)) saved.defaultWay = pref.defaultWay;
         else if (!['mail','trade','free'].includes(saved.defaultWay)) saved.defaultWay = 'mail';
+        if (saved.leader == null) saved.leader = Split.leaderId(saved);
         return saved;
       }
     } catch {}
@@ -56,7 +58,7 @@ const Calculator = (() => {
     return initial(pref.fees, pref.defaultWay);
   }
   let data, answer;
-  const rowName = (p, i) => p.name.trim() || '공대원 ' + (i + 1);
+  const rowName = (p) => Split.displayName(data, p);
   const btn = (action, text, cls = '', extra = '') =>
     `<button type="button" class="${cls}" data-sp="${action}" ${extra}>${text}</button>`;
   const del = (action, label) =>
@@ -88,7 +90,8 @@ const Calculator = (() => {
     $('spWarning').textContent = msg;
     $('spWarning').hidden = !msg;
   }
-  function draw() {
+  function draw(keepPrivate = false) {
+    const expanded = keepPrivate && $('spPrivate')?.open;
     const context = data.context;
     $('spContext').hidden = !context;
     $('spContext').innerHTML = context
@@ -125,7 +128,6 @@ const Calculator = (() => {
         })
         .join('') || '<p class="spNote">등록한 비용이 없습니다.</p>';
     $('spControls').innerHTML = `<div class="spSettings">
- ${pair('판매금 보유자', dropdown('판매금 보유자', 'holder', participantOptions, data.holder))}
  ${pair(
    '송금 수수료',
    dropdown(
@@ -139,27 +141,40 @@ const Calculator = (() => {
    ),
  )}
  ${pair('송금 방식 일괄 적용', dropdown('송금 방식 일괄 적용', 'allWays', [['', '개별 선택'], ...methods(['mail', 'trade', 'free'])], ''))}
- <div class="spStep">${btn('minus', '−', '', 'aria-label="인원 줄이기"' + (data.people.length < 2 ? ' disabled' : ''))}<b>${data.people.length}명</b>${btn('person', '+', '', 'aria-label="인원 늘리기"')}</div>
+ <div class="spStep">${btn('minus', '−', '', 'aria-label="인원 줄이기"' + (data.people.every(p => Split.privateRow(data, p.id)) ? ' disabled' : ''))}<b>${data.people.length}명</b>${btn('person', '+', '', 'aria-label="인원 늘리기"')}</div>
  </div>
  <div class="spPreference">${pair('기본 송금 방식', dropdown('기본 송금 방식', 'defaultWay', methods(['mail', 'trade', 'free']), data.defaultWay))}<span>새 인원과 다음 정산부터 적용</span></div>
  ${data.mode === 'shared' ? '<p class="spNote">수수료를 뺀 순수익을 분배 비율에 맞춰요.</p>' : ''}
  <div class="spPolicy">${h('직거래 ' + data.fees.trade + '% · 택배 ' + data.fees.mail + '% · ' + fmt(Split.money(data.fees.threshold)) + ' 메소부터 적용 · 택배 기본료 ' + fmt(Split.money(data.fees.postage)) + ' 메소')} ${btn('fees', '변경', 'spLink')}</div>`;
-    $('spMembers').innerHTML =
-      `<div class="spRow spCols"><span>닉네임</span><span>비율</span><span>받는 방식</span><span>지출 보전</span><span>입력할 금액</span><span>분배 수수료</span><span>실수령액</span><span>순수익</span></div>` +
-      data.people
-        .map((p, i) => {
+    const columns = `<div class="spRow spCols"><span>닉네임</span><span>비율</span><span>받는 방식</span><span>지출 보전</span><span>입력할 금액</span><span>분배 수수료</span><span>실수령액</span><span>순수익</span></div>`;
+    const member = (p, i) => {
           const ref = 'people.' + i + '.',
-            label = '공대원 ' + (i + 1) + ' ';
+            label = Split.privateRow(data, p.id)
+              ? (p.id === data.holder ? '판매금 보유자 ' : '공대장 ')
+              : '공대원 ' + (data.people.slice(0, i + 1).filter(m => !Split.privateRow(data, m.id)).length) + ' ';
           const held = data.holder === p.id;
           return `<div class="spRow ${held ? 'spHolder' : ''}">
- ${pair('닉네임', field(label + '닉네임', ref + 'name', p.name, '공대원 ' + (i + 1), 'text', 'maxlength="20"'))}
+ ${pair('닉네임', field(label + '닉네임', ref + 'name', p.name, label.trim(), 'text', 'maxlength="20"'))}
  ${pair('비율', field(label + '비율', ref + 'weight', p.weight, '1', 'decimal', 'maxlength="9"'))}
  ${held ? '<div class="spHeld">직접 보유</div>' : pair('받는 방식', dropdown(label + '받는 방식', ref + 'way', methods(['mail', 'trade', 'free']), p.way))}
  <div class="spRowResult" id="spResult${i}"></div>
  ${data.people.length > 1 ? del('dropPerson:' + i, label + '명단') : ''}
  </div>`;
-        })
-        .join('');
+    };
+    const visible = [], personal = [];
+    data.people.forEach((p, i) => (Split.privateRow(data, p.id) ? personal : visible).push(member(p, i)));
+    $('spMembers').innerHTML = visible.length ? columns + visible.join('') : '<p class="spNote">송금할 공대원을 추가하세요.</p>';
+    const fixed = data.people.some(p => p.id === data.mine);
+    $('spPersonal').innerHTML = `<details id="spPrivate" ${expanded ? 'open' : ''}>
+      <summary>내 정산 상세</summary>
+      <div class="spPersonalSettings">
+        ${pair('판매금 보유자', dropdown('판매금 보유자', 'holder', participantOptions, data.holder))}
+        ${pair('공대장', dropdown('공대장', 'leader', [['', '보유자와 동일'], ...participantOptions], fixed ? data.mine : data.leader, fixed ? 'disabled' : ''))}
+      </div>
+      ${columns}${personal.join('')}
+      <div id="spPrivateTotals"></div>
+      <div id="spCheck"></div>
+    </details>`;
     root.querySelectorAll('[data-money]').forEach(formatMoney);
     calculate();
   }
@@ -186,7 +201,11 @@ const Calculator = (() => {
     const x = answer;
     const valid = x && x.gross > 0n;
     root.querySelectorAll('[data-sp="copy"],[data-sp="reward"]').forEach((b) => (b.disabled = !valid));
-    $('spCount').textContent = data.people.length + '명 · 메소';
+    const recipients = x ? Split.recipients(data, x) : [];
+    $('spCount').textContent = '송금 ' + recipients.length + '명 · 메소';
+    const copyButton = root.querySelector('[data-sp="copy"]');
+    copyButton.disabled = !valid || !recipients.length;
+    copyButton.title = valid && !recipients.length ? '송금할 공대원이 없습니다.' : '';
     data.items.forEach((it, i) => {
       const a = x?.sales[i];
       $('spSale' + i).textContent =
@@ -194,7 +213,14 @@ const Calculator = (() => {
     });
     const value = (n, subtract = false) => (n == null ? '–' : (subtract && n ? '−' : '') + fmt(n));
     const rem = x?.remainder;
-    $('spSummary').innerHTML =
+    const shown = (k) => value(x ? recipients.reduce((sum, r) => sum + r[k], 0n) : null);
+    $('spSummary').innerHTML = `<div class="spTotal"><span>공대원 실수령 합계</span><strong>${shown('received')}</strong></div>
+      ${line('송금 입력액', shown('send'))}
+      ${line('송금 수수료', shown('tax'))}
+      ${line('택배 기본료', shown('postage'))}
+      ${line('선지출 보전', shown('advance'))}
+      ${line('공대원 순수익', shown('profit'), 'spOut')}`;
+    $('spPrivateTotals').innerHTML =
       `<div class="spTotal"><span>분배 후 총 순수익</span><strong>${value(x?.profit)}</strong></div>
  ${line('입력한 판매금', value(x?.gross))}
  ${line('판매 수수료', value(x?.saleFee, true))}
@@ -237,7 +263,7 @@ const Calculator = (() => {
     else data[group] = el.value;
     if (group === 'defaultWay') rememberPreferences();
     save();
-    if (el.tagName === 'SELECT') draw();
+    if (el.tagName === 'SELECT') draw(true);
     else calculate();
   }
   root.addEventListener('input', (e) => {
@@ -253,7 +279,7 @@ const Calculator = (() => {
     if (el.hasAttribute('data-money')) formatMoney(el);
     if (el.dataset.ref?.match(/^people\.\d+\.name$/)) {
       const names = peopleOptions();
-      for (const select of root.querySelectorAll('select[data-ref="holder"],select[data-ref$=".payer"]')) {
+      for (const select of root.querySelectorAll('select[data-ref="holder"],select[data-ref="leader"],select[data-ref$=".payer"]')) {
         for (const opt of select.options) {
           const item = names.find(([id]) => id === opt.value);
           if (item) opt.textContent = item[1];
@@ -338,9 +364,9 @@ const Calculator = (() => {
     const W = 1200;
     const mint = '#6ae2bc', white = '#f6f7ff', dim = '#bdc6dc';
     const titleH = sheet.context ? 176 : 132;
-    const tableY = titleH + 186 + sheet.details.length * 36;
+    const tableY = titleH + 10;
     const footY = tableY + 68 + sheet.rows.length * 102;
-    const H = footY + 48 + sheet.footer.length * 38;
+    const H = footY + 24;
     const scale = Math.min(1, 15000 / H, Math.sqrt(15000000 / W / H));
     if (scale < 0.45) throw Error('이미지 한도 초과');
     canvas.width = Math.ceil(W * scale);
@@ -360,12 +386,8 @@ const Calculator = (() => {
     box(0, 0, W, 8, mint);
     label('PLANET RAID', 48, 55, 24, 330, mint, false, true);
     label(sheet.title, 48, 109, 42, 560, white, false, true);
-    label(sheet.head[0], W - 48, 105, 27, 560, dim, true);
+    label(sheet.count, W - 48, 105, 27, 560, dim, true);
     if (sheet.context) label(sheet.context, 48, 151, 27, W - 96);
-    box(32, titleH, W - 64, 134, '#1a3335');
-    label(sheet.head[2], 56, titleH + 53, 33, W - 112, mint, false, true);
-    label(sheet.head[1], 56, titleH + 103, 25, W - 112);
-    sheet.details.forEach((line, i) => label(line, 48, titleH + 174 + i * 36, 23, W - 96, dim));
     box(32, tableY, W - 64, 60, '#2a3043');
     const edges = [552, 853, W - 48];
     label('공대원', 48, tableY + 40, 24, 215, dim);
@@ -378,16 +400,13 @@ const Calculator = (() => {
         label(value, edges[j], y + 43, 28, j === 0 ? 251 : 284, j === 1 ? mint : white, true, true));
       label(r.info, 48, y + 81, 23, W - 96, dim);
     });
-    sheet.footer.forEach((line, i) => label(line, 48, footY + 42 + i * 38, 24, W - 96, dim));
   }
   function copy() {
     if (!answer) return;
-    dialog('정산 결과 공유', `
-      <div class="spShareTabs" role="group" aria-label="공유 양식">
-        <button type="button" id="spTransfer">공대원 송금표</button>
-        <button type="button" id="spFull">전체 정산표</button>
-      </div>
-      <p id="spScope"></p>
+    $('spPrivate').open = false;
+    const current = Split.statement(data, answer);
+    if (!current.rows.length) return dialog('공대원 송금표', '<p>송금할 공대원이 없습니다.</p>');
+    dialog('공대원 송금표', `
       <div class="spPreview"><canvas id="spImage" aria-label="정산 이미지 미리보기"></canvas></div>
       <details id="spPlain"><summary>텍스트 미리보기</summary><textarea id="spText" aria-label="정산 결과" readonly></textarea></details>
       <div class="spShareButtons">
@@ -397,26 +416,15 @@ const Calculator = (() => {
       </div>
       <p id="spShareStatus" role="status"></p>`);
     const canvas = $('spImage'), status = $('spShareStatus'), text = $('spText');
-    let current;
-    const preview = (full) => {
-      current = Split.statement(data, answer, full);
-      $('spTransfer').setAttribute('aria-pressed', !full);
-      $('spFull').setAttribute('aria-pressed', full);
-      $('spScope').textContent = full ? '보유자 포함 · ' + current.rows.length + '명' : '보유자 제외 · ' + current.rows.length + '명';
-      text.value = current.text;
-      status.textContent = '';
-      try {
-        drawStatement(canvas, current);
-        canvas.hidden = false;
-      } catch {
-        canvas.hidden = true;
-        $('spPlain').open = true;
-        status.textContent = '이미지를 만들 수 없어요. 텍스트 복사를 이용하세요.';
-      }
-      $('spCopyImage').disabled = $('spDownload').disabled = canvas.hidden;
-    };
-    $('spTransfer').onclick = () => preview(false);
-    $('spFull').onclick = () => preview(true);
+    text.value = current.text;
+    try {
+      drawStatement(canvas, current);
+    } catch {
+      canvas.hidden = true;
+      $('spPlain').open = true;
+      status.textContent = '이미지를 만들 수 없어요. 텍스트 복사를 이용하세요.';
+    }
+    $('spCopyImage').disabled = $('spDownload').disabled = canvas.hidden;
     $('spCopyText').onclick = async () => {
       try {
         await navigator.clipboard.writeText(text.value);
@@ -431,11 +439,10 @@ const Calculator = (() => {
     const png = () => new Promise((resolve, reject) => canvas.toBlob(
       blob => blob ? resolve(blob) : reject(Error('PNG 변환 실패')), 'image/png'));
     $('spCopyImage').onclick = async () => {
-      const sheet = current;
       try {
         if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') throw Error();
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]);
-        if (sheet === current) status.textContent = '이미지를 복사했어요.';
+        status.textContent = '이미지를 복사했어요.';
       } catch {
         status.textContent = '이 브라우저에서는 이미지를 복사할 수 없어요. 이미지 저장을 이용하세요.';
       }
@@ -452,7 +459,6 @@ const Calculator = (() => {
         status.textContent = '이미지를 저장하지 못했어요. 텍스트 복사를 이용하세요.';
       }
     };
-    preview(false);
   }
   function record() {
     const w = data.context?.w ?? week;
@@ -550,7 +556,7 @@ const Calculator = (() => {
           if (!a.isLeader) throw Error('전체 명단은 공대장만 불러올 수 있어요.');
           data.people = a.members.map((m) => person(m.nick, data.defaultWay));
           data.holder = data.people[a.members.findIndex((m) => m.id === a.mine)].id;
-          data.mine = data.holder;
+          data.mine = data.leader = data.holder;
           data.costs.forEach((c) => (c.payer = 'pool'));
           changed();
         },
@@ -571,11 +577,13 @@ const Calculator = (() => {
     function remove() {
       data.people.splice(i, 1);
       if (data.holder === p.id) data.holder = data.people[0].id;
+      if (data.mine === p.id) delete data.mine;
+      if (data.leader === p.id) data.leader = '';
       data.costs.forEach((c) => {
         if (c.payer === p.id) c.payer = 'pool';
       });
     }
-    if (p.name.trim() || p.id === data.holder)
+    if (p.name.trim() || Split.privateRow(data, p.id))
       ask(
         '분배 인원 변경',
         rowName(p, i) + ' 님을 이번 분배에서 제외할까요? 공대 명단은 유지됩니다.',
@@ -626,7 +634,7 @@ const Calculator = (() => {
         data.people.push(person('', data.defaultWay));
         break;
       case 'minus':
-        return dropPerson(data.people.length - 1);
+        return dropPerson(data.people.findLastIndex(p => !Split.privateRow(data, p.id)));
       case 'dropPerson':
         return dropPerson(i);
       case 'dropItem':
@@ -683,6 +691,7 @@ const Calculator = (() => {
       data = read();
       data.context = {
         id: e.id, w: e.w, team: e.party?.id,
+        shareLabel: [S.date(e.w + e.day*S.day), e.start, e.boss].filter(Boolean).join(' · '),
         label: [S.date(e.w + e.day*S.day), e.start, e.party?.title, e.boss].filter(Boolean).join(' · '),
       };
       draw();

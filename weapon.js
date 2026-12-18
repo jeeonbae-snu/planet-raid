@@ -325,6 +325,13 @@ function createCombatPage(root, dps) {
     );
   const transformCrit = () =>
     grid(field('변신 추가 크확 (%p)', 'rotation.crit', 0, 100), field('변신 추가 크뎀 (%p)', 'rotation.cd'));
+  function chargeFields() {
+    return '<div class="wpChecks">' +
+      Object.entries(SkillDPS.swordCharges).map(([key, [label, , factor]]) =>
+        check(label + ' 차지 ×' + factor, 'rotation.' + key)).join('') +
+      check('선더 차지 ×1.25', 'rotation.thunderCharge') +
+      '</div><p id="wpChargeText" class="wpNote"></p>';
+  }
   function drawSkills() {
     SkillDPS.prepare(s);
     const r = s.rotation,
@@ -335,7 +342,7 @@ function createCombatPage(root, dps) {
     const pair = SkillCycle.snipePair(s.job, r);
     const ids = names
       .map((_, i) => String(i))
-      .filter((i) => names[i] !== '어드밴스드 차지' || r.holyCharge || r.thunderCharge);
+      .filter((i) => names[i] !== '어드밴스드 차지' || SkillDPS.chargeInfo(r).types.length);
     const choices = options(
       ids,
       ids.map((i) => (v && Number(i) < 2 ? names[i] + (i === '1' ? ' (비변신)' : ' (변신)') : names[i])),
@@ -397,10 +404,7 @@ function createCombatPage(root, dps) {
       s.job === '아란'
         ? '<p class="wpNote">스킬 속성은 직업 버프의 스노우 차지 설정을 따릅니다.</p>'
         : pal
-          ? '<div class="wpChecks">' +
-            check('전기 차지 ×1.25', 'rotation.thunderCharge') +
-            check('홀리 차지 ×1.5', 'rotation.holyCharge') +
-            '</div><p id="wpChargeText" class="wpNote"></p>'
+          ? chargeFields()
           : '<div class="wpPair">' +
             elementSelect(p.p, auto ? '변신 중' : '주력기') +
             elementSelect(p.q, auto ? '비변신' : '보조기') +
@@ -432,7 +436,9 @@ function createCombatPage(root, dps) {
         grid(
           field(isMage() ? '기본 공격력' : '계수 (%)', k + 'skill', 1, 99999),
           field('타수', k + 'hits', 1, 999, 1),
-          field('주기 (ms)', k + 'delay', 1, 99999, 1),
+          field('기본 동작 (ms)', k + 'delay', 1, 99999, 1),
+          field('충전·선딜 (ms)', k + 'chargeMs', 0, 120000, 1),
+          field('후딜 (ms)', k + 'recoveryMs', 0, 120000, 1),
           showCool ? field('쿨 (초)', k + 'cool', 0, 3600) : '',
           field('최대 타깃 수', k + 'limit', 1, 15, 1),
           SkillDPS.distributed(names[i])
@@ -444,7 +450,8 @@ function createCombatPage(root, dps) {
                 200,
               ),
         ) +
-        check('공속 고정', k + 'fixed')
+        check('공속 고정', k + 'fixed') +
+        '<p class="wpNote" id="wpTime' + i + '"></p>'
       );
     };
     $('wpTune').innerHTML =
@@ -452,10 +459,26 @@ function createCombatPage(root, dps) {
       block(p.q, auto ? '비변신' : '보조기', !pair) +
       (v && (p.p === 0 || p.q === 0) ? transformCrit() : '');
   }
+  function timeText(t) {
+    const steps = [
+      t.setup ? '은신 ' + fmt(t.setup) : '',
+      t.charge ? '충전·선딜 ' + fmt(t.charge) : '',
+      '동작 ' + fmt(t.motion),
+      t.recovery ? '후딜 ' + fmt(t.recovery) : '',
+    ].filter(Boolean);
+    return steps.join(' + ') + (steps.length > 1 ? ' = ' + fmt(t.total) : '') + 'ms';
+  }
   function describeSkill() {
     const r = s.rotation,
       a = SkillCycle.plan(s),
       names = SkillCycle.labels(s.job);
+    for (const [i, time] of [[a.p, a.mainTime], [a.q, a.subTime]]) {
+      if ($('wpTime' + i)) $('wpTime' + i).textContent = timeText(time);
+    }
+    if (s.job === '신궁') {
+      const pierce = SkillCycle.actionTime(s, 2, a.speed);
+      $('wpPierceTime').textContent = '피어싱 예시 · ' + timeText(pierce);
+    }
     const manual = $('wpManual');
     const disabledPair = SkillCycle.snipePair(s.job, r) && !a.snipe;
     manual.hidden = a.auto || disabledPair || !(a.snipe || a.main.cool);
@@ -475,16 +498,7 @@ function createCombatPage(root, dps) {
       if (a.subRate < (a.count * 1000) / a.cycle) note += ' · 보조기 쿨에 따라 사용 빈도가 줄어요.';
     } else note = names[a.p] + ' 연속 사용 · 쿨타임을 넣으면 보조기를 사용해요.';
     $('wpCycle').textContent = (r.optimize ? '직접 설정 기준 · ' : '') + note;
-    if (s.job === '팔라딘') {
-      const charge = (r.thunderCharge ? 1.25 : 1) * (r.holyCharge ? 1.5 : 1);
-      $('wpChargeText').textContent =
-        '차지 배율 ' +
-        pct(charge * 100) +
-        ' · ' +
-        (charge === 1
-          ? '물리 공격 · 차지를 켜면 어드밴스드 차지를 사용할 수 있어요'
-          : '속성 공격으로 물리 반감 제외');
-    } else if (s.job !== '아란')
+    if (s.job !== '팔라딘' && s.job !== '아란')
       $('wpElements').querySelectorAll('select')[1].disabled =
         disabledPair || (!a.auto && !a.main.cool && !a.snipe);
   }
@@ -616,9 +630,10 @@ function createCombatPage(root, dps) {
   <div class="dpsJob">${jobField}</div><div id="wpPicker"></div>
   <div id="wpManual"></div>
   <p id="wpCycle"></p><div id="wpElements"></div>
-  <details class="wpDetails"><summary>타깃 상한 · 계수 · 타수 · 공격 주기</summary>
+  ${s.job === '신궁' ? '<p class="wpNote" id="wpPierceTime"></p>' : ''}
+  <details class="wpDetails"><summary>스킬 수치 · 충전 · 후딜</summary>
   <div id="wpTune"></div>
-  <p class="wpNote">공격 주기는 공속을 적용하기 전 1회 동작 시간입니다. 최대 타깃 수와 추가 대상 피해는 수정 가능한 예시입니다. 두 번째 대상부터 첫 피해의 지정 비율을 적용하고, 체인 라이트닝만 전이할 때마다 직전 피해에 곱해요.</p></details>
+  <p class="wpNote">공속은 동작에만 적용해요. 충전과 후딜까지 포함한 실측값은 동작에 넣고 나머지는 0으로 설정하세요. 기본 시간은 예시입니다.</p></details>
  ${summonControls()}
  </section>`
       : '';
@@ -641,12 +656,11 @@ function createCombatPage(root, dps) {
           transformTime() + transformCrit() +
           '<p class="wpNote">자동 전환은 변신 중 데몰리션, 비변신 중 피스트를 사용해요. 단독 비교에서는 변신 시간을 무시하고 데몰리션에만 변신 보정을 더합니다.</p></details>'
         : '') +
-      (!dps && s.job === '팔라딘'
-        ? '<div class="wpChecks">' +
-          check('전기 차지 ×1.25', 'rotation.thunderCharge') +
-          check('홀리 차지 ×1.5', 'rotation.holyCharge') +
-          '</div>'
+      (s.job === '섀도어'
+        ? '<div class="wpChecks">' + check('다크 사이트 · 암살 ×2.5', 'rotation.darkSight') + '</div>' +
+          field('암살 전 은신 준비 (ms)', 'rotation.sightMs', 0, 120000, 1)
         : '') +
+      (!dps && s.job === '팔라딘' ? chargeFields() : '') +
       (!dps && s.job === '다크나이트'
         ? '<div class="wpChecks">' +
           check('아킬레스 모드', 'rotation.achilles') +
@@ -766,16 +780,16 @@ function createCombatPage(root, dps) {
     ${
       dps
         ? `    <p>신궁은 스트레이프 또는 피어싱을 주력기로 쓰면서 스나이핑을 쿨마다 1회 끼워 넣습니다. 다른 조합은 주력기 쿨마다 한 번 공격하고 남은 시간에 완료할 수 있는 보조기만 합산합니다. 횟수 지정은 최대 사용 횟수입니다. 바이퍼 자동 전환은 슈퍼트랜스폼 지속 시간과 재사용 시간의 비율로 변신 공격과 비변신 공격을 합산합니다. 변신 시 추가 크확·크뎀과 피스트 마지막 타격의 확정 크리티컬을 반영합니다. 스킬 수치는 플래닛 공지와 옛 메이플 마스터 레벨을 참고한 예시입니다. 특히 시그너스 계수와 동작 시간, 추가 대상 피해율은 실제 게임과 다를 수 있습니다.</p>
-    <p>자동 선택은 직접 지정한 조합과 직업별 연속 공격 후보를 비교합니다. 동률이면 직접 설정을 유지합니다. 패닉·생츄어리·플레임 기어와 직접 입력은 선택한 경우에만 비교하고, 바이퍼는 변신 전환과 드래곤 스트라이크를 비교합니다. 어드밴스드 차지는 차지 블로우를 강화한 경우예요. 피어싱은 충전 포함 주기와 추가 대상 피해를 직접 조정할 수 있어요. 각 스킬을 독립적으로 추정하며 아란의 선행 연계와 설치기 중첩은 포함하지 않아요.</p>
+    <p>자동 선택은 직접 지정한 조합과 직업별 연속 공격 후보를 비교합니다. 동률이면 직접 설정을 유지합니다. 패닉·생츄어리·플레임 기어와 직접 입력은 선택한 경우에만 비교하고, 바이퍼는 변신 전환과 드래곤 스트라이크를 비교합니다. 어드밴스드 차지는 차지 블로우를 강화한 경우예요. 피어싱은 풀차지 2초 예시이며 충전과 발사 시간을 따로 조정할 수 있어요. 각 스킬을 독립적으로 추정하며 아란의 선행 연계와 설치기 중첩은 포함하지 않아요.</p>
     <p>소환수는 ${patch(700, '기본 방무 5%')}와 캐릭터의 보공·총뎀·방무를 적용합니다. ${patch(772, '피닉스·프리져')}는 2타입니다. 마법 소환수는 마법 최대 피해식, 그 외에는 (주스탯 × 2.5 + 부스탯) × 공격력 ÷ 100으로 추정해요. 소환수에 본체의 크리·공속·속성 해제를 적용하지 않으며 재소환 동작 시간은 제외합니다.</p>
-    <p>공격 주기는 기본 주기 × (10 + 공속 단계) ÷ 16을 30ms 단위로 올린 추정치입니다. 고정 스킬은 입력한 주기를 그대로 사용합니다. </p>
-    <p>마법 스킬은 기본 공격력 단위로 입력하고 위 계수식의 마지막 ÷ 100을 생략합니다. 섀도어 암살은 다크 사이트 없이 210% 5타와 350% 2타를 평균 250%로 입력하고 마지막 2타에 크확 90%p를 더합니다. 보우마스터·신궁 기본 크확과 크뎀에는 샾 패시브 10%p씩을 포함했습니다. 회피 후 확정 크리는 입력한 타격 비중에만 적용해요. 아란은 10콤보마다 크확 6%p·크뎀 10%p를 최대 10번 더해요. 바이퍼는 일반 몬스터의 스턴 효과를 제외하고 스턴 마스터리 패시브와 변신 중 보스 보정을 적용해요.</p>`
+    <p>충전·선딜과 후딜은 공속과 무관하게 더합니다. 동작 시간은 ${link('https://ayumilovemaple.wordpress.com/2009/09/06/maplestory-attack-speed-reference/', '옛 메이플 참고표')}의 피어싱·암살 예시 또는 기본 동작 × (10 + 공속 단계) ÷ 16을 30ms 단위로 올린 값입니다. 공속 고정 시 입력값을 사용합니다.</p>
+    <p>마법 스킬은 기본 공격력 단위로 입력하고 위 계수식의 마지막 ÷ 100을 생략합니다. ${patch(767, '섀도어 암살')}은 210% 5타와 350% 2타를 평균 250%로 입력하고 마지막 2타에 크확 90%p를 더합니다. 은신 시 준비 시간을 포함해 암살에만 2.5배를 적용합니다. 보우마스터·신궁 기본 크확과 크뎀에는 샾 패시브 10%p씩을 포함했습니다. 회피 후 확정 크리는 입력한 타격 비중에만 적용해요. 아란은 10콤보마다 크확 6%p·크뎀 10%p를 최대 10번 더해요. 바이퍼는 일반 몬스터의 스턴 효과를 제외하고 스턴 마스터리 패시브와 변신 중 보스 보정을 적용해요.</p>`
         : '<p>두 무기와 전체 잠재 순위에 같은 기준 스킬을 적용합니다. 스킬 계수에 따라 추가 크확의 효율이 달라집니다. 주력기 DPS 탭에서 바꾼 스킬과 버프는 이 탭의 잠재 비교에 영향을 주지 않습니다.</p>'
     }
     ${
       dps
         ? `<p>방어율 계산 뒤 주력기와 보조기별 반감을 적용합니다. 카쿰·카텔은 성·불·얼음·전기·독을 반감해요. 핑크빈·카핑은 물리와 성·불·얼음·암흑을 반감하고, 두꺼비 2페이즈 이후의 성속성 반감은 미확인 가정입니다. 반레온·하드 반레온·익쿰·요괴는 비반감으로 설정했어요. 모험가 법사는 해당 속성이 반감일 때 자동 해제를 선택할 수 있습니다.</p>
-    <p>팔라딘은 켠 차지의 속성으로 판정하며 둘 다 끄면 물리 공격입니다. ${link('https://maplezip.com/skills/skill-1211007', '선더 차지')}와 ${link('https://www.maplezip.com/skills/skill-1221003', '홀리 차지')}를 함께 쓰면 125% × 150% = 187.5%입니다. 둘 중 하나 이상이 반감 대상이면 반감은 한 번만 적용합니다.</p>`
+    <p>팔라딘은 ${link('https://maplezip.com/skills/skill-1211003', '플레임 140%')}·${link('https://maplezip.com/skills/skill-1211005', '블리자드 110%')}·홀리 중 하나에 선더를 중첩할 수 있습니다. 모두 끄면 물리 공격입니다. ${link('https://maplezip.com/skills/skill-1211007', '선더 차지')}와 ${link('https://www.maplezip.com/skills/skill-1221003', '홀리 차지')}를 함께 쓰면 125% × 150% = 187.5%입니다. 둘 중 하나 이상이 반감 대상이면 반감은 한 번만 적용합니다.</p>`
         : ''
     }
     <p>공격력%는 착용한 장비의 공격력에 적용하고 정여축·탄환·어빌리티 공격력·직업 패시브는 공%를 적용한 뒤 따로 더합니다. 마법사는 INT의 소수점을 버리고 장비 마력을 더한 뒤 마력%를 곱합니다. 이 값의 소수점을 버리고 정여축 레벨 합의 두 배를 더합니다. 장비 부위별 기본값은 예시입니다. ${link('https://maplecalc.kr/guide/magic-attack-formula/', '마력 실측 자료')}</p>
@@ -1043,7 +1057,7 @@ function createCombatPage(root, dps) {
         <div class="wpRow"><b>${h(p.name)}${p.summon ? ' · 소환수' : ''}</b><span>${fmt(shown[i])} DPS · ${pct(p.share)}</span></div>
         <div class="dpsTrack"><div style="width:${Math.min(100, p.share)}%"></div></div>
         <div class="dpsReason ${p.multiplier < 1 ? 'resisted' : ''}">${h(p.status)}</div>
-        <p class="wpNote">초당 ${fmt(p.rate)}회 · ${p.n}타깃 × ${fmt(p.hits)}타 · ${p.summon ? '주기' : '동작'} ${fmt(p.delay)}ms</p>
+        <p class="wpNote">초당 ${fmt(p.rate)}회 · ${p.n}타깃 × ${fmt(p.hits)}타 · ${p.summon ? '주기 ' + fmt(p.delay) + 'ms' : timeText(p.timing)}</p>
       </div>`,
       )
       .join('');
@@ -1133,6 +1147,13 @@ function createCombatPage(root, dps) {
       d = defense();
     // 잠재 비교용 스킬은 DPS 탭의 연계 설정과 분리한다.
     const spec = dps ? s : SkillDPS.weaponSpec(s, { boss, phase2, holy });
+    if (s.job === '팔라딘') {
+      const { types, multiplier } = SkillDPS.chargeInfo(s.rotation);
+      const rule = SkillDPS.resistance({ boss, phase2, holy });
+      const resisted = types.length ? types.some(t => rule.types.includes(t)) : rule.physical;
+      $('wpChargeText').textContent = (types.join(' + ') || '물리') + ' · ' + pct(multiplier * 100) +
+        (resisted ? ' → 반감 후 ' + pct(multiplier * 50) : '') + ' · 선더만 중첩 가능';
+    }
     const report = dps ? SkillDPS.report(s, d, a, { boss, phase2, holy }) : null;
     const A = report?.a ?? P.calculate(spec, d, a);
     const impact = SkillDPS.criticalGain(spec, d, a, { boss, phase2, holy }, A, dps);
@@ -1541,9 +1562,12 @@ function createCombatPage(root, dps) {
       s.self.steps = sample.self.steps;
       s.self.combo = 100;
       if (s.job === '다크나이트') s.rotation.berserk = true;
+      if (s.job === '섀도어') s.rotation.darkSight = true;
       if (s.job === '팔라딘') {
         s.rotation.thunderCharge = true;
-        s.rotation.holyCharge = !SkillDPS.resistance({ boss, phase2, holy }).types.includes('성');
+        const { types } = SkillDPS.resistance({ boss, phase2, holy });
+        SkillDPS.chooseCharge(s.rotation, !types.includes('성') ? 'holyCharge' :
+          !types.includes('불') ? 'flameCharge' : types.includes('전기') ? 'holyCharge' : '');
       }
       s.periodic = sample.periodic;
       if (dps && ['바이퍼', '스트라이커'].includes(s.job)) s.buffs.wind = true;
@@ -1662,7 +1686,9 @@ function createCombatPage(root, dps) {
       drawSkills();
       buffState();
     }
-    if (k === 'rotation.thunderCharge' || k === 'rotation.holyCharge') {
+    const chargeKey = k.split('.')[1];
+    if (k === 'rotation.thunderCharge' || Object.hasOwn(SkillDPS.swordCharges, chargeKey)) {
+      if (chargeKey !== 'thunderCharge') SkillDPS.chooseCharge(s.rotation, el.checked ? chargeKey : '');
       if (!dps) return pageView();
       drawSkills();
       buffState();
