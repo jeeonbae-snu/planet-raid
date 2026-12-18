@@ -36,8 +36,8 @@ const SkillCycle = (() => {
       ['피어싱', 850, 1, 870, 0, false, 2000],
     ],
     나이트로드: [
-      ['트리플 스로우', 150, 3, 720],
-      ['럭키 세븐', 150, 2, 720],
+      ['트리플 스로우', 150, 3, 810],
+      ['럭키 세븐', 150, 2, 810],
     ],
     섀도어: [
       ['암살', 250, 7, 1830, 0, false, 0, 390], // 210 × 5 + 350 × 2, 은신 준비는 별도
@@ -50,7 +50,7 @@ const SkillCycle = (() => {
       ['드래곤 스트라이크', 420, 2, 1050],
     ],
     캡틴: [
-      ['배틀쉽 캐논', 385, 4, 750],
+      ['배틀쉽 캐논', 385, 4, 780],
       ['래피드 파이어', 200, 1, 120, 0, true],
     ],
     소울마스터: [
@@ -132,6 +132,7 @@ const SkillCycle = (() => {
       useSnipe: true,
       manual: false,
       archerTiming: 1,
+      rangedTiming: 1,
       casts: 4,
       duration: 120,
       reuse: 240,
@@ -184,6 +185,14 @@ const SkillCycle = (() => {
       r.darkSight = r.darkSight === true;
       if (!validMs(r.sightMs)) r.sightMs = 240;
     }
+    if (!r.rangedTiming && ['캡틴', '나이트로드'].includes(job)) {
+      const captain = job === '캡틴';
+      for (const sk of r.book.slice(0, captain ? 1 : 2)) {
+        if (!sk.fixed && !sk.chargeMs && !sk.recoveryMs && sk.delay === (captain ? 750 : 720))
+          sk.delay = captain ? 780 : 810;
+      }
+      r.rangedTiming = 1;
+    }
     if (!r.archerTiming && ['신궁', '보우마스터'].includes(job)) {
       const sk = r.book[1], mm = job === '신궁';
       if (sk && sk.delay === (mm ? 900 : 720) && !sk.fixed && !sk.chargeMs && !sk.recoveryMs) {
@@ -234,15 +243,22 @@ const SkillCycle = (() => {
     return { base: s.speed, booster, wind, stage: Math.max(2, s.speed - booster - wind) };
   }
   const usesSight = (s, i) => s.job === '섀도어' && i === 0 && s.rotation.darkSight;
+  // 공속 2단계부터 6단계까지. 표의 기준 동작 시간과 입력이 다르면 사용자 입력을 우선한다.
+  const bowAndClawTimes = [600, 660, 720, 750, 810], crossbowTimes = [630, 690, 720, 780, 870];
+  const motionTimes = {
+    신궁: { 1: crossbowTimes, 2: crossbowTimes },
+    보우마스터: { 1: bowAndClawTimes },
+    나이트로드: { 0: bowAndClawTimes, 1: bowAndClawTimes },
+    캡틴: { 0: [600, 630, 690, 750, 780] },
+  };
   function actionTime(s, i, speed) {
     const sk = s.rotation.book[i];
     const charge = sk.chargeMs ?? 0, recovery = sk.recoveryMs ?? 0;
     const setup = usesSight(s, i) ? s.rotation.sightMs : 0;
     // 구버전 동작표의 단계별 시간이 있는 기본값에만 사용. 전체 시간을 직접 넣고 고정할 수도 있다.
-    const reference = s.job === '신궁' && (i === 1 || i === 2) && sk.delay === 870
-      ? [630, 690, 720, 780, 870] : s.job === '보우마스터' && i === 1 && sk.delay === 810
-        ? [600, 660, 720, 750, 810] : s.job === '섀도어' && i === 0 && sk.delay === 1830
-        ? [1380, 1500, 1620, 1710] : [];
+    const row = motionTimes[s.job]?.[i];
+    const reference = row && sk.delay === row[4] ? row :
+      s.job === '섀도어' && i === 0 && sk.delay === 1830 ? [1380, 1500, 1620, 1710] : [];
     const motion = sk.fixed ? sk.delay :
       (reference[speed - 2] ?? Math.ceil((sk.delay * (10 + speed)) / 480) * 30);
     const total = setup + charge + motion + recovery;
