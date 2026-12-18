@@ -202,6 +202,9 @@ const SkillDPS = (() => {
       if (!Number.isInteger(r.comboStart) || r.comboStart < 0 || r.comboStart > 30000)
         r.comboStart = s.self.combo === 100 ? 0 : s.self.combo;
       r.comboUnit = r.comboUnit === 'cast' ? 'cast' : 'hit';
+      r.barrier = r.barrier === true;
+      r.barrierStart = r.barrierStart === 'later' ? 'later' : 'ready';
+      if (!Number.isInteger(r.barrierMs) || r.barrierMs < 0 || r.barrierMs > 120000) r.barrierMs = 2700;
     }
     if (s.job === '캡틴') {
       r.homing = r.homing !== false;
@@ -267,12 +270,23 @@ const SkillDPS = (() => {
     const continuous = steps.every(step => step.timing.total <= 7000);
     let combo = r.comboStart, time = 0;
     let capMs = combo >= 100 ? 0 : null;
+    let ready = r.barrierStart === 'later' ? 300000 : 0;
+    const barrierTimes = [];
     const totals = steps.map(() => Array(11).fill(0));
     const minute = steps.map(() => Array(11).fill(0));
     while (time < hour) {
-      // 중첩이 최대인 구간에서는 완전한 연계를 한꺼번에 집계한다.
-      if (continuous && combo >= 100 && time >= 60000) {
-        const cycles = Math.floor((hour - time) / cycleMs);
+      // 연계를 마친 뒤 200콤보 이상에서 사용한다. 남은 콤보 전체가 사라지고 시전 중엔 공격하지 않는다.
+      if (r.barrier && time >= ready && combo >= 200) {
+        barrierTimes.push(time);
+        combo = 0;
+        ready = time + 300000;
+        time += r.barrierMs;
+        if (time >= hour) break;
+      }
+      // 다음 배리어 사용 가능 시점을 넘겨 건너뛰지 않는다.
+      if (continuous && combo >= (r.barrier ? 200 : 100) && time >= 60000) {
+        const until = r.barrier ? Math.min(ready, hour) : hour;
+        const cycles = Math.floor((until - time) / cycleMs);
         if (cycles > 0) {
           for (const row of totals) row[10] += cycles;
           time += cycles * cycleMs;
@@ -292,7 +306,7 @@ const SkillDPS = (() => {
         if (combo >= 100 && capMs === null) capMs = time;
       }
     }
-    return { totals, minute, cycleMs, gain, capMs };
+    return { totals, minute, cycleMs, gain, capMs, barrierTimes };
   }
   function evaluateSwings(s, defense, lines, enabled, target, count, order) {
     const r = s.rotation, speed = cycle.speedModel(s, enabled).stage;
@@ -345,9 +359,9 @@ const SkillDPS = (() => {
     a.own = { ...a.own, power: a.own.power + delta, stacks: avgStacks, crit: avgStacks * 6, cd: avgStacks * 10 };
     a.crit = sum(p => p.critical.average * p.rate) / sum(p => p.rate);
     a.cd = sum(p => p.critical.cd * p.rate) / sum(p => p.rate);
-    const { gain, cycleMs, capMs } = timeline;
+    const { gain, cycleMs, capMs, barrierTimes } = timeline;
     return { a, body: index, summon: 0, parts, hits: sum(p => p.n * p.hits * p.rate),
-      rule: first.rule, unreduced: sum(p => p.raw), combo: { firstMinute, gain, cycleMs, capMs } };
+      rule: first.rule, unreduced: sum(p => p.raw), combo: { firstMinute, gain, cycleMs, capMs, barrierTimes } };
   }
   function evaluate(s, defense, lines, enabled, target, count) {
     if (s.job === '아란') {
@@ -537,6 +551,12 @@ const SkillDPS = (() => {
     const selected = values[count - 1],
       k = selected.active.index;
     const s = specs[k];
+    if (selected.combo) {
+      const alternate = evaluate({ ...s, rotation: { ...s.rotation, barrier: !r.barrier } },
+        defense, lines, true, target, count);
+      const [on, off] = r.barrier ? [selected, alternate] : [alternate, selected];
+      selected.combo.barrier = { on: on.a.index, off: off.a.index, times: on.combo.barrierTimes };
+    }
     // 선택된 연계와 나머지 버프를 고정하고 윈드 부스터 한 가지만 비교한다.
     const windCase = (wind) => {
       const test = { ...s, buffs: { ...s.buffs, wind } };
