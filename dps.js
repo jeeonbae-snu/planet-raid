@@ -161,6 +161,27 @@ const SkillDPS = (() => {
     if (thunder) types.push('전기');
     return { main, types, multiplier: (main ? swordCharges[main][2] : 1) * (thunder ? 1.25 : 1) };
   }
+  // 구버전의 공통 기본값(홀리+선더)은 새 대상의 기본값으로 바꾼다.
+  // 직접 고른 조합은 각 보스에 남겨 다른 보스의 설정에 섞이지 않게 한다.
+  function selectChargeBoss(s, boss, fromEditor = false) {
+    if (s.job !== '팔라딘' || !boss) return;
+    const r = s.rotation;
+    if (r.chargeBoss === boss) return;
+    const { main } = chargeInfo(r);
+    const thunder = r.thunderCharge !== false;
+    const explicit = r.holyCharge != null || r.thunderCharge != null || r.flameCharge || r.blizzardCharge;
+    // 계산기에 직접 넘긴 차지 설정도 지원한다.
+    if (!fromEditor && !r.chargeBoss && explicit) return;
+    const choices = { ...r.chargesByBoss };
+    if (r.chargeBoss) choices[r.chargeBoss] = { main, thunder };
+    else if (explicit && (main !== 'holyCharge' || !thunder)) choices[boss] = { main, thunder };
+    const saved = choices[boss];
+    const pink = boss === '핑크빈' || boss === '카오스 핑크빈';
+    chooseCharge(r, saved?.main ?? (pink ? '' : 'holyCharge'));
+    r.thunderCharge = saved?.thunder ?? true;
+    r.chargeBoss = boss;
+    r.chargesByBoss = choices;
+  }
   function prepare(s) {
     prepareSummons(s);
     const names = cycle.labels(s.job);
@@ -223,7 +244,7 @@ const SkillDPS = (() => {
       : reasons.length
         ? reasons.join('·') + ' 반감 50%'
         : element + ' · 반감 없음';
-    return { charge, multiplier, status };
+    return { charge, multiplier, status: sword && !physical ? '마법 판정 · ' + status : status };
   }
   function evaluate(s, defense, lines, enabled, target, count) {
     const a = P.calculate(s, defense, lines, enabled),
@@ -366,12 +387,15 @@ const SkillDPS = (() => {
       return modeSpec(base, r.achilles);
     }
     if (s.job === '팔라딘') {
-      const effect = attack(s, rotation.book[0], rule);
+      const source = { ...s, rotation: { ...s.rotation } };
+      selectChargeBoss(source, target?.boss);
+      const effect = attack(source, rotation.book[0], rule);
       base.weaponFactor = effect.charge * effect.multiplier;
     }
     return base;
   }
   function report(base, defense, lines, target) {
+    selectChargeBoss(base, target?.boss);
     prepare(base);
     const r = base.rotation,
       count = r.targetCount,
@@ -438,6 +462,6 @@ const SkillDPS = (() => {
     }
     return { one: gain(1), points: line.value, line: gain(line.value) };
   }
-  return { swordCharges, chooseCharge, chargeInfo, weaponSpec, weaponChoices, distributed, key, weaponKey, read, autoPotential, setPotentialMode, syncPotential, report, prepare, elements, resistance, isMage, criticalGain };
+  return { swordCharges, chooseCharge, chargeInfo, selectChargeBoss, weaponSpec, weaponChoices, distributed, key, weaponKey, read, autoPotential, setPotentialMode, syncPotential, report, prepare, elements, resistance, isMage, criticalGain };
 })();
 if (typeof module !== 'undefined') module.exports = SkillDPS;

@@ -545,6 +545,7 @@ function createCombatPage(root, dps) {
     }).join('') + '<p class="wpNote">공격 주기와 1타 피해는 추정치입니다. 가동률 100%는 계속 소환해 공격하는 경우예요.</p>';
   }
   function pageView() {
+    SkillDPS.selectChargeBoss(s, boss, true);
     SkillDPS.prepare(s);
     const [stat, secondary] = P.jobs[s.job],
       magic = isMage(),
@@ -791,7 +792,7 @@ function createCombatPage(root, dps) {
     ${
       dps
         ? `<p>방어율 계산 뒤 주력기와 보조기별 반감을 적용합니다. 카쿰·카텔은 성·불·얼음·전기·독을 반감해요. 핑크빈·카핑은 물리와 성·불·얼음·암흑을 반감하고, 두꺼비 2페이즈 이후의 성속성 반감은 미확인 가정입니다. 반레온·하드 반레온·익쿰·요괴는 비반감으로 설정했어요. 모험가 법사는 해당 속성이 반감일 때 자동 해제를 선택할 수 있습니다.</p>
-    <p>팔라딘은 ${link('https://maplezip.com/skills/skill-1211003', '플레임 140%')}·${link('https://maplezip.com/skills/skill-1211005', '블리자드 110%')}·홀리 중 하나에 선더를 중첩할 수 있습니다. 모두 끄면 물리 공격입니다. ${link('https://maplezip.com/skills/skill-1211007', '선더 차지')}와 ${link('https://www.maplezip.com/skills/skill-1221003', '홀리 차지')}를 함께 쓰면 125% × 150% = 187.5%입니다. 둘 중 하나 이상이 반감 대상이면 반감은 한 번만 적용합니다.</p>`
+    <p>팔라딘은 ${link('https://maplezip.com/skills/skill-1211003', '플레임 140%')}·${link('https://maplezip.com/skills/skill-1211005', '블리자드 110%')}·홀리 중 하나에 선더를 중첩할 수 있습니다. 차지를 켜면 물리 반감은 제외하고 속성 반감만 적용합니다. 핑크빈과 카핑은 선더 단독이 기본입니다. 모두 끄면 물리 공격입니다. ${link('https://maplezip.com/skills/skill-1211007', '선더 차지')}와 ${link('https://www.maplezip.com/skills/skill-1221003', '홀리 차지')}를 함께 쓰면 125% × 150% = 187.5%입니다. 둘 중 하나 이상이 반감 대상이면 반감은 한 번만 적용합니다.</p>`
         : ''
     }
     <p>공격력%는 착용한 장비의 공격력에 적용하고 정여축·탄환·어빌리티 공격력·직업 패시브는 공%를 적용한 뒤 따로 더합니다. 마법사는 INT의 소수점을 버리고 장비 마력을 더한 뒤 마력%를 곱합니다. 이 값의 소수점을 버리고 정여축 레벨 합의 두 배를 더합니다. 장비 부위별 기본값은 예시입니다. ${link('https://maplecalc.kr/guide/magic-attack-formula/', '마력 실측 자료')}</p>
@@ -1158,9 +1159,10 @@ function createCombatPage(root, dps) {
     if (s.job === '팔라딘') {
       const { types, multiplier } = SkillDPS.chargeInfo(s.rotation);
       const rule = SkillDPS.resistance({ boss, phase2, holy });
-      const resisted = types.length ? types.some(t => rule.types.includes(t)) : rule.physical;
-      $('wpChargeText').textContent = (types.join(' + ') || '물리') + ' · ' + pct(multiplier * 100) +
-        (resisted ? ' → 반감 후 ' + pct(multiplier * 50) : '') + ' · 선더만 중첩 가능';
+      const blocked = types.length ? types.filter(t => rule.types.includes(t)) : rule.physical ? ['물리'] : [];
+      $('wpChargeText').textContent = (types.length ? '마법 판정 · ' + types.join(' + ') : '물리 판정') +
+        ' · ' + pct(multiplier * 100) +
+        (blocked.length ? ' → ' + blocked.join('·') + ' 반감 후 ' + pct(multiplier * 50) : ' · 반감 없음');
     }
     const report = dps ? SkillDPS.report(s, d, a, { boss, phase2, holy }) : null;
     const A = report?.a ?? P.calculate(spec, d, a);
@@ -1459,6 +1461,7 @@ function createCombatPage(root, dps) {
       if (c.pick) boss = c.pick;
       arms = c.arm === 'arms';
       customDef = null;
+      if (s.job === '팔라딘' && c.pick) return pageView();
       if (dps) rebuild();
       drawBoss();
       refresh();
