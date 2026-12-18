@@ -861,7 +861,8 @@ function createCombatPage(root, dps) {
   function rebuild() {
     t = P.table(s.level, s.grade);
     candidateTable = swapping() ? P.table(s.swap.level, s.swap.grade) : t;
-    if (!dps) groups = P.combinations(candidateTable);
+    if (dps) SkillDPS.syncPotential(s, defense(), t);
+    else groups = P.combinations(candidateTable);
     let adjusted = false;
     for (const k of ['current', 'target']) {
       const values = linesFor(k);
@@ -914,7 +915,9 @@ function createCombatPage(root, dps) {
         return (
           '<div class="wpLine"><div class="wpLineTitle"><strong>' +
           label +
-          '</strong><button data-line-action="' +
+          '</strong>' +
+          (dps ? '<button data-line-action="auto" aria-pressed="' + s.autoPotential + '">보스별 자동</button>' : '') +
+          '<button data-line-action="' +
           k +
           '">' +
           (j ? '1위 적용' : '비우기') +
@@ -934,7 +937,7 @@ function createCombatPage(root, dps) {
                 i +
                 '" class="wp' +
                 (tableFor(k).byId.get(id)?.grade || 'N') +
-                '"><option value="">없음</option>' +
+                '"><option value="">' + (dps && i === 2 ? '잡옵션 (효과 없음)' : '없음') + '</option>' +
                 grades
                   .map(
                     (g) =>
@@ -1459,6 +1462,7 @@ function createCombatPage(root, dps) {
       if (c.pick) boss = c.pick;
       arms = c.arm === 'arms';
       customDef = null;
+      if (dps && SkillDPS.syncPotential(s, defense(), t)) drawLines();
       drawBoss();
       refresh();
       return;
@@ -1482,6 +1486,7 @@ function createCombatPage(root, dps) {
       if (!source?.[s.job]) return notify(s.job + '의 무기 잠재 탭에 저장된 스펙이 없어요.');
       undo = structuredClone(s);
       s = profile(s.job, source);
+      s.autoPotential = false;
       s.rotation = undo.rotation;
       s.buffs.wind = undo.buffs.wind;
       s.effects.wind = undo.effects.wind;
@@ -1590,7 +1595,13 @@ function createCombatPage(root, dps) {
     }
     if (c.result !== undefined) return target(filtered[+c.result]);
     if (c.lineAction === 'target') return target(rows[0]);
+    if (dps && c.lineAction === 'auto') {
+      s.autoPotential = !s.autoPotential;
+      SkillDPS.syncPotential(s, defense(), t);
+      drawLines();
+    }
     if (c.lineAction === 'current') {
+      if (dps) s.autoPotential = false;
       s.current = ['', '', ''];
       drawLines();
     }
@@ -1611,8 +1622,10 @@ function createCombatPage(root, dps) {
     }
     if (el.type !== 'number') return;
     if (el.validity.valid) {
-      if (el.id === 'wpDef') customDef = el.valueAsNumber;
-      else {
+      if (el.id === 'wpDef') {
+        customDef = el.valueAsNumber;
+        if (dps && SkillDPS.syncPotential(s, defense(), t)) drawLines();
+      } else {
         edit();
         set(s, el.dataset.wp, el.valueAsNumber);
         if (el.dataset.wp.endsWith('.cool')) buffState();
@@ -1636,6 +1649,10 @@ function createCombatPage(root, dps) {
     }
     if (el.dataset.line) {
       edit();
+      if (dps) {
+        s.autoPotential = false;
+        root.querySelector('[data-line-action="auto"]').setAttribute('aria-pressed', 'false');
+      }
       linesFor(el.dataset.line)[Number(el.dataset.i)] = el.value;
       el.className = 'wp' + (tableFor(el.dataset.line).byId.get(el.value)?.grade || 'N');
       $('wpNotice').textContent = '';

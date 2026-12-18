@@ -7,7 +7,24 @@ const SkillDPS = (() => {
     key = 'planet-raid.dps.v1';
   function read(storage, dps) {
     const item = dps ? storage.getItem(key) : null;
-    return JSON.parse(item ?? storage.getItem(weaponKey));
+    const data = JSON.parse(item ?? storage.getItem(weaponKey));
+    // 최초 진입 시 스펙은 복사해도 잠재는 DPS용 보스별 기본값에서 시작한다.
+    if (dps && item == null)
+      for (const spec of Object.values(data?.saved || {}))
+        if (spec && typeof spec === 'object') spec.autoPotential = true;
+    return data;
+  }
+  function syncPotential(spec, defense, table = P.table(spec.level, spec.grade)) {
+    // 이전 버전에서 지정한 줄은 유지하고, 이후에는 직접 비운 상태도 보존한다.
+    spec.autoPotential ??= !spec.current.some(Boolean);
+    if (!spec.autoPotential) return false;
+    const key = defense > 0 ? 'ignore' : 'boss';
+    const best = table.first.filter(o => o.key === key).sort((a,b) => b.value - a.value)[0];
+    const id = best?.id || '';
+    const lines = [id, id, ''];
+    if (lines.every((v,i) => spec.current[i] === v)) return false;
+    spec.current = lines;
+    return true;
   }
   const elements = ['무속성', '성', '불', '얼음', '전기', '독', '암흑'];
   const skillTypes = {
@@ -412,6 +429,6 @@ const SkillDPS = (() => {
     }
     return { one: gain(1), points: line.value, line: gain(line.value) };
   }
-  return { swordCharges, chooseCharge, chargeInfo, weaponSpec, weaponChoices, distributed, key, weaponKey, read, report, prepare, elements, resistance, isMage, criticalGain };
+  return { swordCharges, chooseCharge, chargeInfo, weaponSpec, weaponChoices, distributed, key, weaponKey, read, syncPotential, report, prepare, elements, resistance, isMage, criticalGain };
 })();
 if (typeof module !== 'undefined') module.exports = SkillDPS;
