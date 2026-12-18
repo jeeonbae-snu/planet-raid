@@ -437,7 +437,7 @@ const SkillDPS = (() => {
     };
     const wind = s.job === '신궁' ? { off: windCase(false), on: windCase(true) } : null;
     // 같은 장비와 선택된 스킬로 회피 빈도만 바꾼다. 예시가 입력값을 덮지 않는다.
-    const evadeCases = cycle.evadeSkills[s.job] ? [0, 10, 30, 60].map(rate => {
+    const evadeCases = cycle.evadeSkills[s.job] ? [0, 15, 30, 60].map(rate => {
       const self = { ...s.self, evadeMode: 'rate', evadesPerMinute: rate };
       const result = evaluate({ ...s, self }, defense, lines, true, target, count);
       return { rate, total: result.a.index, share: cycle.evadeWindow(rate) };
