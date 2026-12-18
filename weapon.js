@@ -340,8 +340,10 @@ function createCombatPage(root, dps) {
       p = SkillCycle.plan(s),
       { auto } = p;
     const pair = SkillCycle.snipePair(s.job, r);
+    const swings = s.job === '아란' ? SkillDPS.swingOrder(r.primary) : [];
     const ids = names
       .map((_, i) => String(i))
+      .filter(i => s.job !== '아란' || !['2', '3'].includes(i))
       .filter((i) => names[i] !== '어드밴스드 차지' || SkillDPS.chargeInfo(r).types.length);
     const choices = options(
       ids,
@@ -369,9 +371,12 @@ function createCombatPage(root, dps) {
       '</div>' +
       (s.job === '아란'
         ? field('캐릭터 레벨', 'characterLevel', 1, 300, 1) +
-          '<p class="wpNote">파이널 블로우와 트리플 스윙은 레벨과 적중 수에 따른 피해 감소를 적용해요.</p>'
+          field('시작 콤보', 'rotation.comboStart', 0, 30000, 1) +
+          (swings.length ? select('콤보 누적 가정', 'rotation.comboUnit', options(['hit', 'cast'],
+            ['적중 대상 × 타수', '적중 대상 × 동작당 1회'])) :
+            '<p class="wpNote">직접 입력 스킬은 시작 콤보를 유지해요.</p>')
         : '') +
-      (auto
+      (swings.length ? '' : auto
         ? transformTime()
         : '<div class="wpPair">' +
           select(
@@ -454,7 +459,7 @@ function createCombatPage(root, dps) {
         '<p class="wpNote" id="wpTime' + i + '"></p>'
       );
     };
-    $('wpTune').innerHTML =
+    $('wpTune').innerHTML = swings.length ? swings.map(i => block(i, '연계', false)).join('') :
       block(p.p, auto ? '변신 중' : '주력기', auto || pair) +
       block(p.q, auto ? '비변신' : '보조기', !pair) +
       (v && (p.p === 0 || p.q === 0) ? transformCrit() : '');
@@ -475,16 +480,19 @@ function createCombatPage(root, dps) {
     for (const [i, time] of [[a.p, a.mainTime], [a.q, a.subTime]]) {
       if ($('wpTime' + i)) $('wpTime' + i).textContent = timeText(time);
     }
+    const swings = s.job === '아란' ? SkillDPS.swingOrder(r.primary) : [];
+    for (const i of swings) $('wpTime' + i).textContent = timeText(SkillCycle.actionTime(s, i, a.speed));
     if (s.job === '신궁') {
       const pierce = SkillCycle.actionTime(s, 2, a.speed);
       $('wpPierceTime').textContent = '피어싱 예시 · ' + timeText(pierce);
     }
     const manual = $('wpManual');
     const disabledPair = SkillCycle.snipePair(s.job, r) && !a.snipe;
-    manual.hidden = a.auto || disabledPair || !(a.snipe || a.main.cool);
+    manual.hidden = !!swings.length || a.auto || disabledPair || !(a.snipe || a.main.cool);
     manual.querySelector('input[type=number]').disabled = !r.manual;
     let note = '';
-    if (a.auto) {
+    if (swings.length) note = swings.map(i => names[i]).join(' → ') + ' 반복';
+    else if (a.auto) {
       note = '변신 중 데몰리션 ' + pct(a.ratio * 100) + ' · 비변신 중 피스트 ' + pct(100 - a.ratio * 100);
       if (r.duration > r.reuse) note += ' · 변신 비중은 최대 100%예요.';
     } else if (a.snipe) {
@@ -650,7 +658,7 @@ function createCombatPage(root, dps) {
         ? '<div class="wpChecks">' + check('어드밴스드 호밍 · 1타깃 피해 +20%', 'rotation.homing') + '</div>' +
           field('호밍 유지율 (%)', 'rotation.homingUptime', 0, 100) +
           '<p class="wpNote">본체 공격의 첫 대상에만 곱하는 추정치예요. 소환수는 제외합니다.</p>' : '') +
-      (s.job === '아란' ? field('콤보 카운트', 'self.combo', 0, 30000, 1) : '') +
+      (!dps && s.job === '아란' ? field('콤보 카운트', 'self.combo', 0, 30000, 1) : '') +
       (SkillCycle.evadeSkills[s.job]
         ? '<h3>' + SkillCycle.evadeSkills[s.job] + ' · 회피 후 확정 크리</h3>' +
           select('회피 효과 계산', 'self.evadeMode', options(['rate', 'share'], ['분당 회피 성공 횟수', '확정 크리 타격 비중 직접 입력'])) +
@@ -809,7 +817,7 @@ function createCombatPage(root, dps) {
     <p>공격력%는 착용한 장비의 공격력에 적용하고 정여축·탄환·어빌리티 공격력·직업 패시브는 공%를 적용한 뒤 따로 더합니다. 마법사는 INT의 소수점을 버리고 장비 마력을 더한 뒤 마력%를 곱합니다. 이 값의 소수점을 버리고 정여축 레벨 합의 두 배를 더합니다. 장비 부위별 기본값은 예시입니다. ${link('https://maplecalc.kr/guide/magic-attack-formula/', '마력 실측 자료')}</p>
     <p>메이플 용사는 ${link('https://maplecalc.kr/updates/1.83.0/', '순수 AP')}에 선택한 비율을 곱해 소수점을 버린 뒤 장비 스탯% 전에 더합니다. ${link('https://maplecalc.kr/guide/pure-stat-formula/', '200레벨 AP 예시')}는 주스탯 1,018, 나머지 각 4입니다. 직업 버프는 파티 버프 해제 시에도 유지됩니다.</p>
     <p>길드 스킬은 체크한 항목만 상시 적용합니다. 파티 버프를 모두 해제해도 길드 스킬은 유지됩니다. 주기 버프는 한 시간 동안 효과가 켜진 시간과 꺼진 시간을 가중합니다. 보스 버프는 대상과 별도로 하나만 선택하며 파티 버프는 상시 적용합니다. 어빌리티의 능력치와 공·마는 잠재 %와 별도로 더합니다.</p>
-        <p>${[link('https://mapleplanet.io/guide/probability', '공식 잠재·어빌리티 옵션표'), patch(742, '드래곤 퓨리'), patch(587, '메디테이션'), link('https://www.maplezip.com/skills/skill-21110000', '아란 콤보 크리티컬'), ...(dps ? [patch(745, '회피 판정'), patch(757, '윈부 2단계'), patch(777, '호밍 대상'), link('https://www.maplezip.com/skills/skill-5220011', '어드밴스드 호밍'), patch(543, '마법 공격 윈부 제외'), link('https://xn--zb0bx69a3hah85b14i.kr/calculator', '부스터 단계 참고')] : []), patch(623, '길드 스킬·방무 공식'), patch(616, '카쿰·카텔'), patch(779, '익쿰·반레온 6세트'), patch(757, '하드 반레온'), link('https://planet.questmaple.com/monsters/mob-hard-von-leon', '하반 속성'), patch(792, '카핑'), patch(772, '아킬레스·샾·바이퍼·집중'), patch(777, '아킬레스·버서크·인레이지·블래스트'), link('https://www.maplezip.com/skills/skill-3121008', '집중 주기'), link('https://planetdice.co.kr/boss-dpm', '스킬 주기 참고'), patch(465, '크리티컬 합연산·쓸샾'), patch(471, '크리티컬 샷·스로우'), patch(645, '콤보 기본 크확'), patch(385, '광역 마법 상한'), patch(745, '생츄어리'), patch(733, '에반·영메'), link('https://maplezip.com/skills', '직업별 원본 스킬 수치'), patch(700, '샾 패시브·분노·스트레이프·스나이핑·버스터'), link('https://www.maplezip.com/skills/skill-21111005', '스노우 차지'), patch(653, '아란 콤보 크뎀·다중 타깃'), link('https://planet.questmaple.com/monsters', '혼벞'), link('https://maple.inven.co.kr/dataninfo/item/detail.php?code=2022449', '핑벞 참고값'), patch(705, '요괴벞'), link('https://maplelandhub.com/guides/planet-update-2026-11', '반레온벞'), link('https://planetdice.co.kr/guide/damage', '스공·마력 추정식'), link('https://planet-spec-up.vercel.app/', '버프 참고값')].join(' · ')}</p>
+        <p>${[link('https://mapleplanet.io/guide/probability', '공식 잠재·어빌리티 옵션표'), patch(742, '드래곤 퓨리'), patch(587, '메디테이션'), link('https://www.maplezip.com/skills/skill-21110000', '아란 콤보 크리티컬'), ...(dps ? [link('https://www.maplezip.com/skills/skill-21120002', '아란 오버 스윙'), patch(745, '회피 판정'), patch(757, '윈부 2단계'), patch(777, '호밍 대상'), link('https://www.maplezip.com/skills/skill-5220011', '어드밴스드 호밍'), patch(543, '마법 공격 윈부 제외'), link('https://xn--zb0bx69a3hah85b14i.kr/calculator', '부스터 단계 참고')] : []), patch(623, '길드 스킬·방무 공식'), patch(616, '카쿰·카텔'), patch(779, '익쿰·반레온 6세트'), patch(757, '하드 반레온'), link('https://planet.questmaple.com/monsters/mob-hard-von-leon', '하반 속성'), patch(792, '카핑'), patch(772, '아킬레스·샾·바이퍼·집중'), patch(777, '아킬레스·버서크·인레이지·블래스트'), link('https://www.maplezip.com/skills/skill-3121008', '집중 주기'), link('https://planetdice.co.kr/boss-dpm', '스킬 주기 참고'), patch(465, '크리티컬 합연산·쓸샾'), patch(471, '크리티컬 샷·스로우'), patch(645, '콤보 기본 크확'), patch(385, '광역 마법 상한'), patch(745, '생츄어리'), patch(733, '에반·영메'), link('https://maplezip.com/skills', '직업별 원본 스킬 수치'), patch(700, '샾 패시브·분노·스트레이프·스나이핑·버스터'), link('https://www.maplezip.com/skills/skill-21111005', '스노우 차지'), patch(653, '아란 콤보 크뎀·다중 타깃'), link('https://planet.questmaple.com/monsters', '혼벞'), link('https://maple.inven.co.kr/dataninfo/item/detail.php?code=2022449', '핑벞 참고값'), patch(705, '요괴벞'), link('https://maplelandhub.com/guides/planet-update-2026-11', '반레온벞'), link('https://planetdice.co.kr/guide/damage', '스공·마력 추정식'), link('https://planet-spec-up.vercel.app/', '버프 참고값')].join(' · ')}</p>
     <p>아란은 ${link('https://planet-helper.com/items/1442057', '보라색 서핑보드')} 95제 합공 114, 다른 직업은 타임리스 기본 수치에 20을 더한 예시입니다. 자료마다 수치가 다를 수 있으니 실제 무기 수치를 우선하세요. ${[link('https://mapleplanet.gg/items/1402046-타임리스-니플하임', '니플하임'), link('https://toolog.tistory.com/11?category=1349172', '궁수 무기'), link('https://planet-helper.com/items/1472068', '람피온'), link('https://www.maplezip.com/items/item-1482023', '에퀴녹스'), link('https://maplelandzzul.gg/timeless?tab=timeless', '타임리스 장비 참고')].join(' · ')}</p>
    </details>`;
     for (const el of root.querySelectorAll('select[data-wp]')) el.value = get(s, el.dataset.wp);
@@ -1047,6 +1055,7 @@ function createCombatPage(root, dps) {
     rule,
     count,
     comparisons,
+    combo,
     knight,
     best,
     active,
@@ -1100,6 +1109,9 @@ function createCombatPage(root, dps) {
       </div>
       <p class="wpNote dpsCurrentLines">잠재 · ${SkillDPS.autoPotential(s, boss) ? '보스별 자동' : '직접 설정'} · ${lineList('current').map((o,i) => o ? h(o.text) : i === 2 ? '잡옵션' : '없음').join(' / ')}</p>
       ${parts.some((p) => p.summon) ? '<div class="wpRow"><b>본체 ' + fmt(bodyDps) + ' DPS</b><b>소환수 ' + fmt(petDps) + ' DPS</b></div>' : ''}
+      ${combo ? `<div class="dpsResistance"><b>1시간 평균 · 연계 ${fmt(combo.cycleMs / 1000)}초당 +${combo.gain}콤보</b>
+        <span>100콤보 ${combo.capMs == null ? '미도달' : fmt(combo.capMs / 1000) + '초'} · 첫 1분 ${rounded(combo.firstMinute)} DPS</span>
+      </div>` : ''}
       ${critPanel}
       <div class="dpsMatch">
        <div class="wpRow"><b>${optimize ? '자동 적용' : '직접 설정'} · ${h(active.name)}</b><span>${count}타깃</span></div>
@@ -1220,7 +1232,7 @@ function createCombatPage(root, dps) {
       own.multiplier !== 1
         ? '피해 ×' + fmt(own.multiplier) + (s.job === '히어로' ? ' (10콤보 추정)' : '')
         : '',
-      A.snow ? '콤보 ' + own.stacks + '/10 · 크확 +' + own.crit + '%p · 크뎀 +' + own.cd + '%p' : '',
+      A.snow ? (report?.combo ? '평균 ' : '') + '콤보 중첩 ' + fmt(own.stacks) + '/10 · 크확 +' + fmt(own.crit) + '%p · 크뎀 +' + fmt(own.cd) + '%p' : '',
       P.bonuses[s.job]?.[2] === 'meditation' ? '보스 버프 마력과 큰 쪽 적용' : '',
       s.job === '캡틴' ? '배틀쉽 캐논·토르페도에만 적용' : '',
       !dps && spec.weaponFactor ? '직업 배율 (반감 포함) ×' + fmt(spec.weaponFactor) : '',
@@ -1614,7 +1626,7 @@ function createCombatPage(root, dps) {
         s.self.steps = sample.self.steps;
         if (s.job === '캡틴') Object.assign(s.rotation, { homing: true, homingUptime: 100 });
       }
-      s.self.combo = 100;
+      if (!dps) s.self.combo = 100;
       if (s.job === '다크나이트') s.rotation.berserk = true;
       if (s.job === '섀도어') s.rotation.darkSight = true;
       if (s.job === '팔라딘') {

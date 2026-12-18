@@ -77,11 +77,13 @@ const SkillDPS = (() => {
     '샤크 웨이브': 6,
     '파이널 블로우': 12,
     '트리플 스윙': 12,
+    '기본 공격': 12,
+    '더블 스윙': 12,
     '플레임 휠': 6,
     블레이즈: 6,
   };
   const validCount = (n) => Number.isInteger(n) && n >= 1 && n <= 15;
-  const distributed = (name) => ['파이널 블로우', '트리플 스윙'].includes(name);
+  const distributed = (name) => ['파이널 블로우', '트리플 스윙', '기본 공격', '더블 스윙'].includes(name);
   function coverage(name, sk, count, level) {
     const n = Math.min(count, sk.limit);
     let weight = 1 + ((n - 1) * sk.retain) / 100;
@@ -195,6 +197,12 @@ const SkillDPS = (() => {
         sk.retain = ['페럴라이즈', '체인 라이트닝'].includes(name) ? 70 : 100;
       if (!elements.includes(sk.element)) sk.element = skillTypes[names[i]] || '무속성';
     });
+    if (s.job === '아란') {
+      r.optimize ??= false;
+      if (!Number.isInteger(r.comboStart) || r.comboStart < 0 || r.comboStart > 30000)
+        r.comboStart = s.self.combo === 100 ? 0 : s.self.combo;
+      r.comboUnit = r.comboUnit === 'cast' ? 'cast' : 'hit';
+    }
     if (s.job === '캡틴') {
       r.homing = r.homing !== false;
       if (!Number.isFinite(r.homingUptime) || r.homingUptime < 0 || r.homingUptime > 100) r.homingUptime = 100;
@@ -250,7 +258,106 @@ const SkillDPS = (() => {
         : element + ' · 반감 없음';
     return { charge, multiplier, status: sword && !physical ? '마법 판정 · ' + status : status };
   }
+  // 아란은 연계의 각 동작을 끝낼 때 직전 중첩으로 공격하고, 적중한 만큼 다음 동작의 콤보를 올린다.
+  const swingOrder = (primary) => primary === '1' ? [2, 3, 1] : primary === '0' ? [2, 3, 1, 0] : [];
+  function swingTimeline(steps, r) {
+    const hour = 3600000;
+    const cycleMs = steps.reduce((sum, step) => sum + step.timing.total, 0);
+    const gain = steps.reduce((sum, step) => sum + step.gain, 0);
+    const continuous = steps.every(step => step.timing.total <= 7000);
+    let combo = r.comboStart, time = 0;
+    let capMs = combo >= 100 ? 0 : null;
+    const totals = steps.map(() => Array(11).fill(0));
+    const minute = steps.map(() => Array(11).fill(0));
+    while (time < hour) {
+      // 중첩이 최대인 구간에서는 완전한 연계를 한꺼번에 집계한다.
+      if (continuous && combo >= 100 && time >= 60000) {
+        const cycles = Math.floor((hour - time) / cycleMs);
+        if (cycles > 0) {
+          for (const row of totals) row[10] += cycles;
+          time += cycles * cycleMs;
+          combo = Math.min(30000, combo + cycles * gain);
+          continue;
+        }
+      }
+      for (let j = 0; j < steps.length; j++) {
+        const step = steps[j];
+        time += step.timing.total;
+        if (time > hour) break;
+        if (step.timing.total > 7000) combo = 0;
+        const stack = Math.min(10, Math.floor(combo / 10));
+        totals[j][stack]++;
+        if (time <= 60000) minute[j][stack]++;
+        combo = Math.min(30000, combo + step.gain);
+        if (combo >= 100 && capMs === null) capMs = time;
+      }
+    }
+    return { totals, minute, cycleMs, gain, capMs };
+  }
+  function evaluateSwings(s, defense, lines, enabled, target, count, order) {
+    const r = s.rotation, speed = cycle.speedModel(s, enabled).stage;
+    const steps = order.map(i => {
+      const sk = r.book[i];
+      const gain = Math.min(count, sk.limit) * (r.comboUnit === 'hit' ? sk.hits : 1);
+      return { i, gain, timing: cycle.actionTime(s, i, speed) };
+    });
+    const timeline = swingTimeline(steps, r);
+    // 각 스킬과 중첩 상태의 피해를 한 번만 계산한다. 공격력과 크확을 따로 평균 내서 곱하지 않는다.
+    let firstMinute = 0, normal = 0, burst = 0, stackSum = 0, casts = 0;
+    let first;
+    const parts = steps.map(({ i, timing }, j) => {
+      const book = r.book.slice();
+      book[i] = { ...book[i], cool: 0 };
+      const rotation = { ...r, book, primary: String(i), secondary: String(i) };
+      const uses = timeline.totals[j].reduce((sum, n) => sum + n, 0);
+      const critical = { chance: 0, average: 0, excess: 0, cd: 0, coefficient: 0 };
+      let part, damage = 0, raw = 0, coeff = 0;
+      timeline.totals[j].forEach((times, stage) => {
+        if (!times) return;
+        const spec = { ...s, rotation, self: { ...s.self, combo: 10 * stage } };
+        const result = evaluateStatic(spec, defense, lines, enabled, target, count);
+        first ??= result;
+        part = result.parts[0];
+        const seconds = timing.total / 1000;
+        const weight = seconds * times / 3600;
+        firstMinute += part.damage * seconds * timeline.minute[j][stage] / 60;
+        damage += part.damage * weight;
+        raw += part.raw * weight;
+        coeff += part.coeff * weight;
+        normal += result.a.normal * weight;
+        burst += result.a.burst * weight;
+        stackSum += stage * times;
+        casts += times;
+        for (const key of Object.keys(critical)) critical[key] += part.critical[key] * times / uses;
+      });
+      return { ...part, main: i === Number(r.primary), rate: uses / 3600, critical, damage, raw, coeff };
+    });
+    const sum = fn => parts.reduce((total, p) => total + fn(p), 0);
+    const index = sum(p => p.damage);
+    for (const p of parts) p.share = index ? p.damage * 100 / index : 0;
+    const main = parts.at(-1);
+    const a = { ...first.a, index, normal, burst, delay: main.delay,
+      critical: { main: main.critical, sub: parts[0].critical },
+      perSec: sum(p => p.coeff * p.multiplier) };
+    const avgStacks = stackSum / casts;
+    const delta = avgStacks - a.own.stacks;
+    a.power += delta * (enabled && s.buffs.echo ? 1 + s.effects.echo / 100 : 1);
+    a.own = { ...a.own, power: a.own.power + delta, stacks: avgStacks, crit: avgStacks * 6, cd: avgStacks * 10 };
+    a.crit = sum(p => p.critical.average * p.rate) / sum(p => p.rate);
+    a.cd = sum(p => p.critical.cd * p.rate) / sum(p => p.rate);
+    const { gain, cycleMs, capMs } = timeline;
+    return { a, body: index, summon: 0, parts, hits: sum(p => p.n * p.hits * p.rate),
+      rule: first.rule, unreduced: sum(p => p.raw), combo: { firstMinute, gain, cycleMs, capMs } };
+  }
   function evaluate(s, defense, lines, enabled, target, count) {
+    if (s.job === '아란') {
+      const order = swingOrder(s.rotation.primary);
+      if (order.length) return evaluateSwings(s, defense, lines, enabled, target, count, order);
+      s = { ...s, self: { ...s.self, combo: s.rotation.comboStart } };
+    }
+    return evaluateStatic(s, defense, lines, enabled, target, count);
+  }
+  function evaluateStatic(s, defense, lines, enabled, target, count) {
     const a = P.calculate(s, defense, lines, enabled),
       plan = cycle.plan(s, enabled),
       names = cycle.labels(s.job);
@@ -348,6 +455,7 @@ const SkillDPS = (() => {
     for (const [i, name] of names.slice(0, -2).entries()) {
       if (['패닉', '생츄어리', '플레임 기어', '스나이핑'].includes(name)) continue;
       if (job === '바이퍼' && i < 2) continue;
+      if (job === '아란' && i > 1) continue;
       if (name === '어드밴스드 차지' && !chargeInfo(r).types.length) continue;
       add(String(i), job === '신궁' ? '0' : job === '바이퍼' ? '1' : i === 0 ? '1' : '0');
     }
@@ -357,6 +465,7 @@ const SkillDPS = (() => {
   function weaponChoices(s) {
     const names = cycle.labels(s.job);
     const r = cycle.initial(s.job);
+    if (s.job === '아란') r.primary = '0';
     const sequence = s.job === '바이퍼' ? '데몰리션 + 피스트 (자동 전환)'
       : s.job === '신궁' ? '스트레이프 4회 + 스나이핑 1회' : names[r.primary];
     const choices = [{ key: 'default', name: sequence }];
@@ -369,6 +478,7 @@ const SkillDPS = (() => {
   }
   function weaponSpec(s, target) {
     const rotation = cycle.initial(s.job);
+    if (s.job === '아란') Object.assign(rotation, { primary: '0', secondary: '1' });
     const r = s.rotation,
       rule = resistance(target);
     if (s.job === '섀도어') {
@@ -487,6 +597,6 @@ const SkillDPS = (() => {
     }
     return { one: gain(1), points: line.value, line: gain(line.value) };
   }
-  return { swordCharges, chooseCharge, chargeInfo, selectChargeBoss, weaponSpec, weaponChoices, distributed, key, weaponKey, read, autoPotential, setPotentialMode, syncPotential, report, prepare, elements, resistance, isMage, criticalGain };
+  return { swingOrder, swordCharges, chooseCharge, chargeInfo, selectChargeBoss, weaponSpec, weaponChoices, distributed, key, weaponKey, read, autoPotential, setPotentialMode, syncPotential, report, prepare, elements, resistance, isMage, criticalGain };
 })();
 if (typeof module !== 'undefined') module.exports = SkillDPS;

@@ -75,8 +75,10 @@ const SkillCycle = (() => {
       ['샤크 웨이브', 270, 1, 900],
     ],
     아란: [
-      ['파이널 블로우', 700, 1, 930],
-      ['트리플 스윙', 250, 2, 750],
+      ['파이널 블로우', 700, 1, 810],
+      ['트리플 스윙', 240, 2, 660],
+      ['기본 공격', 100, 1, 540],
+      ['더블 스윙', 170, 2, 420],
     ],
     에반: [
       ['일루전', 95, 4, 1260, 0, true],
@@ -127,8 +129,8 @@ const SkillCycle = (() => {
       skillRevision: 1,
       timingRevision: 1,
       ...(job === '섀도어' ? { darkSight: true, sightMs: 240 } : {}),
-      primary: job === '바이퍼' ? 'auto' : ['신궁', '플레임위자드'].includes(job) ? '1' : '0',
-      secondary: job === '신궁' ? '0' : job === '플레임위자드' ? '2' : '1',
+      primary: job === '바이퍼' ? 'auto' : ['신궁', '아란', '플레임위자드'].includes(job) ? '1' : '0',
+      secondary: ['신궁', '아란'].includes(job) ? '0' : job === '플레임위자드' ? '2' : '1',
       useSnipe: true,
       manual: false,
       archerTiming: 1,
@@ -144,6 +146,20 @@ const SkillCycle = (() => {
   function upgrade(job, r) {
     if (!r?.book) return;
     // 스킬을 추가해도 기존 직접 입력 A/B의 설정과 선택을 함께 옮긴다.
+    if (job === '아란' && r.book.length === 4) {
+      const [final, triple] = r.book;
+      const sample = !final.cool && !final.fixed && final.delay === 930 && final.skill === 700;
+      if (sample && r.primary === '0' && r.secondary === '1') {
+        r.primary = '1';
+        r.secondary = '0';
+        r.optimize = false;
+      }
+      if (sample) final.delay = 810;
+      if (!triple.fixed && triple.delay === 750) triple.delay = 660;
+      if (triple.skill === 250) triple.skill = 240;
+      r.book.splice(2, 0, ...initial(job).book.slice(2, 4));
+      for (const k of ['primary', 'secondary']) if (Number(r[k]) >= 2) r[k] = String(Number(r[k]) + 2);
+    }
     const index = presets[job].length;
     if (additions[job] && r.book.length === index + 2) {
       r.book.splice(index, 0, initial(job).book[index]);
