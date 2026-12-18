@@ -244,6 +244,12 @@ const SkillCycle = (() => {
       q = auto ? 1 : Number(r.secondary);
     const main = r.book[p],
       sub = r.book[q];
+    // 잠재는 한 번 공격할 때의 기대 피해를 비교한다. 연계도 공속과 무관한 공통 비중을 쓴다.
+    if (s.weaponComparison) {
+      const paired = snipePair(s.job, r) && r.useSnipe !== false;
+      const mainRate = auto ? Math.min(1, r.duration / r.reuse) : paired ? r.casts / (r.casts + 1) : 1;
+      return { p, q, main, sub, mainRate, subRate: 1 - mainRate };
+    }
     const speed = speedModel(s, enabled).stage;
     const mainTime = actionTime(s, p, speed), subTime = actionTime(s, q, speed);
     const t = mainTime.total, u = subTime.total;
@@ -302,8 +308,8 @@ const SkillCycle = (() => {
   function criticalPlan(s, plan, rawCrit, cd) {
     const main = criticalCast(s, plan.p, plan.main, rawCrit, cd);
     const sub = criticalCast(s, plan.q, plan.sub, rawCrit, cd);
-    const perSec = main.coefficient * plan.mainRate + sub.coefficient * plan.subRate;
-    return { main, sub, perSec };
+    const weighted = main.coefficient * plan.mainRate + sub.coefficient * plan.subRate;
+    return s.weaponComparison ? { main, sub, perAttack: weighted } : { main, sub, perSec: weighted };
   }
   const damage = (s, plan, crit, cd) => criticalPlan(s, plan, crit, cd).perSec;
   return { initial, labels, plan, actionTime, damage, criticalPlan, evadeSkills, upgrade, snipePair, boostNames, speedModel };

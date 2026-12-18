@@ -628,17 +628,16 @@ const Potential = (() => {
     const crit = Math.min(100, rawCrit);
     const cd = s.cd + own.cd + sharpCd;
     const plan = cycle.plan(s, enabled);
-    const { speed, delay } = plan;
     const snow = snowCharge(s);
     // DPS는 스킬별 반감 계산이 뒤따르므로 차지 자체의 효과만 먼저 적용한다.
     const selfFactor =
       own.multiplier * (s.weaponFactor ?? 1) * (snow ? (s.separateResistance ? snow.raw : snow.net) : 1);
     const critical = cycle.criticalPlan(s, plan, rawCrit, cd);
-    const perSec = critical.perSec * selfFactor;
+    const coefficient = (critical.perAttack ?? critical.perSec) * selfFactor;
     const extra = ab.bonus * selfFactor * (plan.main.hits * plan.mainRate + plan.sub.hits * plan.subRate);
     // 마법 스킬의 기본 공격력은 퍼센트가 아니므로 정규화한 계수를 원래 단위로 되돌린다.
     const damage = (x, y) =>
-      base(x) * mult(basicBoss + total + y) * (1 - left / 100) * perSec * (magic ? 100 : 1) + extra;
+      base(x) * mult(basicBoss + total + y) * (1 - left / 100) * coefficient * (magic ? 100 : 1) + extra;
     const burst = damage(boosted, a.boss),
       normal = damage(naked, 0);
     const index = averageDamage(damage, naked, boosted, a.boss, tm);
@@ -661,7 +660,9 @@ const Potential = (() => {
       },
       burst,
       normal,
-      perSec,
+      ...(s.weaponComparison
+        ? { perAttack: coefficient }
+        : { perSec: coefficient, delay: plan.delay, speed: plan.speed }),
       snow,
       own,
       selfFactor,
@@ -672,8 +673,6 @@ const Potential = (() => {
       secondary,
       crit,
       cd,
-      delay,
-      speed,
       boss,
       total,
       ignore,

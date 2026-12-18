@@ -329,7 +329,7 @@ const SkillDPS = (() => {
     const names = cycle.labels(s.job);
     const r = cycle.initial(s.job);
     const sequence = s.job === '바이퍼' ? '데몰리션 + 피스트 (자동 전환)'
-      : s.job === '신궁' ? '스트레이프 + 스나이핑' : names[r.primary];
+      : s.job === '신궁' ? '스트레이프 4회 + 스나이핑 1회' : names[r.primary];
     const choices = [{ key: 'default', name: sequence }];
     names.slice(0, -2).forEach((name, i) => {
       if (r.book[i].cool || ['패닉', '플레임 기어'].includes(name) || name === sequence) return;
@@ -344,7 +344,6 @@ const SkillDPS = (() => {
       rule = resistance(target);
     if (s.job === '섀도어') {
       rotation.darkSight = r.darkSight ?? true;
-      rotation.sightMs = r.sightMs ?? 240;
     }
     // 8/28 마스터 계수는 공통이지만 두 직업의 스트레이프 입력은 독립적으로 유지한다.
     const strafe = cycle.labels(s.job).indexOf('스트레이프');
@@ -352,8 +351,7 @@ const SkillDPS = (() => {
       const { skill, hits } = r.book[strafe];
       Object.assign(rotation.book[strafe], { skill, hits });
     }
-    // 잠재 비교에는 윈드 부스터를 적용하지 않는다. DPS 탭의 설정은 그대로 둔다.
-    const base = { ...s, buffs: { ...s.buffs, wind: false }, rule, rotation };
+    const base = { ...s, weaponComparison: true, rule, rotation };
     const key = s.self.weaponSkill;
     if (key && key !== 'default' && weaponChoices(s).some((choice) => choice.key === key)) {
       rotation.primary = key;
