@@ -652,9 +652,13 @@ function createCombatPage(root, dps) {
           '<p class="wpNote">본체 공격의 첫 대상에만 곱하는 추정치예요. 소환수는 제외합니다.</p>' : '') +
       (s.job === '아란' ? field('콤보 카운트', 'self.combo', 0, 30000, 1) : '') +
       (SkillCycle.evadeSkills[s.job]
-        ? field('회피 후 확정 크리 구간의 타격 비중 (%)', 'self.evadeShare', 0, 100) +
-          '<p class="wpNote">' + SkillCycle.evadeSkills[s.job] +
-          '은 회피 시 30% 확률로 1초간 모든 타격이 크리티컬이에요. 그 1초 안에 친 타격이 전체의 몇 %인지 입력하세요. 기본 0%는 발동 효과를 제외합니다.</p>'
+        ? '<h3>' + SkillCycle.evadeSkills[s.job] + ' · 회피 후 확정 크리</h3>' +
+          select('회피 효과 계산', 'self.evadeMode', options(['rate', 'share'], ['분당 회피 성공 횟수', '확정 크리 타격 비중 직접 입력'])) +
+          (s.self.evadeMode === 'rate'
+            ? field('분당 회피 성공 (회)', 'self.evadesPerMinute', 0, 600)
+            : field('확정 크리 구간의 타격 비중 (%)', 'self.evadeShare', 0, 100)) +
+          '<p class="wpNote">회피 성공 시 30% 확률로 1초간 확정 크리. 횟수로 계산하면 무작위 발동이 겹치는 시간을 제외해요.</p>' +
+          '<p class="wpNote" id="wpEvadeInfo"></p>' + (dps ? '<div class="wpShort" id="wpEvadeCases"></div>' : '')
         : '') +
       (!dps && s.job === '바이퍼'
         ? '<details class="wpDetails"><summary>슈퍼트랜스폼 · 보스 크리티컬</summary>' +
@@ -791,7 +795,7 @@ function createCombatPage(root, dps) {
     <p>자동 선택은 직접 지정한 조합과 직업별 연속 공격 후보를 비교합니다. 동률이면 직접 설정을 유지합니다. 패닉·생츄어리·플레임 기어와 직접 입력은 선택한 경우에만 비교하고, 바이퍼는 변신 전환과 드래곤 스트라이크를 비교합니다. 어드밴스드 차지는 차지 블로우를 강화한 경우예요. 피어싱은 풀차지 2초 예시이며 충전과 발사 시간을 따로 조정할 수 있어요. 각 스킬을 독립적으로 추정하며 아란의 선행 연계와 설치기 중첩은 포함하지 않아요.</p>
     <p>소환수는 ${patch(700, '기본 방무 5%')}와 캐릭터의 보공·총뎀·방무를 적용합니다. ${patch(772, '피닉스·프리져')}는 2타입니다. 마법 소환수는 마법 최대 피해식, 그 외에는 (주스탯 × 2.5 + 부스탯) × 공격력 ÷ 100으로 추정해요. 소환수에 본체의 크리·공속·속성 해제를 적용하지 않으며 재소환 동작 시간은 제외합니다.</p>
     <p>충전·선딜과 후딜은 공속과 무관하게 더합니다. 동작 시간은 ${link('https://ayumilovemaple.wordpress.com/2009/09/06/maplestory-attack-speed-reference/', '옛 메이플 참고표')}의 피어싱·암살 예시 또는 기본 동작 × (10 + 공속 단계) ÷ 16을 30ms 단위로 올린 값입니다. 공속 고정 시 입력값을 사용합니다.</p>
-    <p>마법 스킬은 기본 공격력 단위로 입력하고 위 계수식의 마지막 ÷ 100을 생략합니다. ${patch(767, '섀도어 암살')}은 210% 5타와 350% 2타를 평균 250%로 입력하고 마지막 2타에 크확 90%p를 더합니다. 은신 시 준비 시간을 포함해 암살에만 2.5배를 적용합니다. 보우마스터·신궁 기본 크확과 크뎀에는 샾 패시브 10%p씩을 포함했습니다. 회피 후 확정 크리는 입력한 타격 비중에만 적용해요. 아란은 10콤보마다 크확 6%p·크뎀 10%p를 최대 10번 더해요. 바이퍼는 일반 몬스터의 스턴 효과를 제외하고 스턴 마스터리 패시브와 변신 중 보스 보정을 적용해요.</p>`
+    <p>마법 스킬은 기본 공격력 단위로 입력하고 위 계수식의 마지막 ÷ 100을 생략합니다. ${patch(767, '섀도어 암살')}은 210% 5타와 350% 2타를 평균 250%로 입력하고 마지막 2타에 크확 90%p를 더합니다. 은신 시 준비 시간을 포함해 암살에만 2.5배를 적용합니다. 보우마스터·신궁 기본 크확과 크뎀에는 샾 패시브 10%p씩을 포함했습니다. 회피 확정 크리는 분당 회피 성공 횟수 또는 실측 타격 비중을 쓰며, 소환수에는 적용하지 않아요. 아란은 10콤보마다 크확 6%p·크뎀 10%p를 최대 10번 더해요. 바이퍼는 일반 몬스터의 스턴 효과를 제외하고 스턴 마스터리 패시브와 변신 중 보스 보정을 적용해요.</p>`
         : '<p>두 무기와 전체 잠재 순위는 같은 기준 스킬의 1회 평균 피해로 비교합니다. 스킬 계수에 따라 추가 크확의 효율이 달라집니다. 주력기 DPS 탭에서 바꾼 스킬과 버프는 이 탭의 잠재 비교에 영향을 주지 않습니다.</p>'
     }
     ${
@@ -1198,6 +1202,16 @@ function createCombatPage(root, dps) {
       s.ammo === P.ammoExample(s.job);
     $('wpTotal').textContent = sample ? (s.job === '아란' ? '' : '타임리스 ') + weapon : '직접 입력';
     const statLabel = P.jobs[s.job][0];
+    if (SkillCycle.evadeSkills[s.job]) {
+      const share = SkillCycle.guaranteedShare(s);
+      const base = A.crit;
+      $('wpEvadeInfo').textContent = '확정 구간 ' + pct(share) + ' · 본체 크확 ' + pct(base) +
+        ' → ' + pct(base + (100 - base) * share / 100) + (share ? '' : ' · 회피 효과 미적용');
+      if (dps) $('wpEvadeCases').innerHTML = report.evadeCases.map(v =>
+        '<button type="button" data-evade-rate="' + v.rate + '" aria-pressed="' +
+        (s.self.evadeMode === 'rate' && s.self.evadesPerMinute === v.rate) + '">분당 ' + v.rate + '회 · ' +
+        fmt(Math.round(v.total)) + ' DPS</button>').join('');
+    }
     const own = A.own;
     $('wpOwnInfo').textContent = [
       P.bonuses[s.job] || A.snow ? (magic ? '마력' : '공격력') + ' +' + fmt(own.power) : '',
@@ -1583,6 +1597,12 @@ function createCombatPage(root, dps) {
       root.querySelector('[data-mw="' + c.mw + '"]')?.focus({ preventScroll: true });
       return;
     }
+    if (c.evadeRate !== undefined) {
+      edit();
+      s.self.evadeMode = 'rate';
+      s.self.evadesPerMinute = Number(c.evadeRate);
+      return pageView();
+    }
     if (c.ownAll !== undefined) {
       const sample = P.sample(s.job);
       Object.assign(s.self, { mw: '30', snow: 'auto' });
@@ -1709,6 +1729,7 @@ function createCombatPage(root, dps) {
       k,
       el.type === 'checkbox' ? el.checked : k === 'rotation.targetCount' ? Number(el.value) : el.value,
     );
+    if (k === 'self.evadeMode') return pageView();
     if (k === 'shield.enabled' || k === 'dragon.enabled') return pageView();
     if (k === 'self.weaponSkill' && SkillCycle.labels(s.job).includes('스트레이프')) return pageView();
     if (k === 'periodic.on' && el.checked && !s.periodic.boss && !s.periodic.power) $('wpPeriod').open = true;

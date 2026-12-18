@@ -337,6 +337,8 @@ const Potential = (() => {
     value: bonuses[job]?.[1] || 0,
     combo: 100,
     evadeShare: 0,
+    evadeMode: 'share',
+    evadesPerMinute: 0,
     weaponSkill: 'default',
     snow: 'auto',
     mw: '30',
@@ -419,6 +421,9 @@ const Potential = (() => {
       s.self.combo = defaults.combo;
     if (!Number.isFinite(s.self.evadeShare) || s.self.evadeShare < 0 || s.self.evadeShare > 100)
       s.self.evadeShare = 0;
+    if (!['rate', 'share'].includes(s.self.evadeMode)) s.self.evadeMode = 'share';
+    if (!Number.isFinite(s.self.evadesPerMinute) || s.self.evadesPerMinute < 0 || s.self.evadesPerMinute > 600)
+      s.self.evadesPerMinute = 0;
     if (!['auto', 'on', 'off'].includes(s.self.snow)) s.self.snow = 'auto';
     if (!['0', '20', '30'].includes(s.self.mw)) s.self.mw = defaults.mw;
     for (const key of ['mainAP', 'subAP', 'thirdAP'])

@@ -317,6 +317,13 @@ const SkillCycle = (() => {
     };
   }
   const evadeSkills = { 보우마스터: '햄스트링', 신궁: '블라인드' };
+  // 11/12 패치. 독립적인 회피가 분당 r회 발생할 때 직전 1초에 발동이 한 번 이상 있었을 확률.
+  const evadeWindow = (perMinute) => -100 * Math.expm1(-0.3 * perMinute / 60);
+  function guaranteedShare(s) {
+    if (!evadeSkills[s.job]) return 0;
+    const own = s.self;
+    return own?.evadeMode === 'rate' ? evadeWindow(own.evadesPerMinute) : (own?.evadeShare ?? 0);
+  }
   // 플래닛 3/24 합연산. 확률은 타격별로 제한하고, 확정타에는 추가 크확을 적용하지 않는다.
   function criticalCast(s, i, sk, rawCrit, baseCd) {
     const viper = s.job === '바이퍼';
@@ -325,7 +332,7 @@ const SkillCycle = (() => {
     const cd = baseCd + (transformed ? s.rotation.cd : 0);
     const chance = Math.min(100, raw);
     // 회피 성공 시 발동 확률 30%는 상시 가동률이 아니다. 실제 확정 구간에서 친 비율만 반영한다.
-    const evade = evadeSkills[s.job] ? (s.self?.evadeShare ?? 0) : 0;
+    const evade = guaranteedShare(s);
     const normal = chance + ((100 - chance) * evade) / 100;
     const fist = viper && i === 1;
     const finish = fist ? 1 : s.job === '섀도어' && i === 0 ? Math.min(2, sk.hits) : 0;
@@ -342,6 +349,6 @@ const SkillCycle = (() => {
     return s.weaponComparison ? { main, sub, perAttack: weighted } : { main, sub, perSec: weighted };
   }
   const damage = (s, plan, crit, cd) => criticalPlan(s, plan, crit, cd).perSec;
-  return { initial, labels, plan, actionTime, damage, criticalPlan, evadeSkills, upgrade, snipePair, boostNames, speedModel };
+  return { initial, labels, plan, actionTime, damage, criticalPlan, evadeSkills, evadeWindow, guaranteedShare, upgrade, snipePair, boostNames, speedModel };
 })();
 if (typeof module !== 'undefined') module.exports = SkillCycle;
