@@ -423,7 +423,7 @@ function createCombatPage(root, dps) {
     for (const el of $('wpElements').querySelectorAll('select')) el.value = get(s, el.dataset.wp);
     $('wpManual').hidden = auto;
     $('wpManual').innerHTML =
-      check(pair ? '주력기 횟수 지정' : '보조기 횟수 지정', 'rotation.manual') +
+      check(pair ? '주력기 횟수 제한' : '보조기 횟수 지정', 'rotation.manual') +
       field('사이클당 횟수', 'rotation.casts', 0, 999, 1);
     const block = (i, title, showCool) => {
       const k = 'rotation.book.' + i + '.';
@@ -682,6 +682,7 @@ function createCombatPage(root, dps) {
     ${dps ? `<div class="wpRule"></div>
     <div class="wpChecks">${boost ? check(boost, 'self.booster') : '<span class="wpNote">비숍은 자체 부스터 없음</span>'}</div>
     <p class="wpNote" id="wpSpeedInfo"></p>
+    ${s.job === '신궁' ? '<p class="wpNote" id="wpWindCompare"></p>' : ''}
     <details class="wpDetails"><summary>기본 공속과 부스터 단계 수정</summary><div class="wpPair">${field(magic ? '기본 마법 공속' : '무기 기본 공속', 'speed', 2, 9, 1)}${boost ? field('부스터 단계', 'self.steps', 0, 3, 1) : ''}</div>
     <p class="wpNote">버프를 받기 전 공속을 입력하세요. 2단계가 가장 빠릅니다. 공속 고정 스킬은 동작 시간이 변하지 않습니다.</p></details>` : ''}
     </section>`;
@@ -1273,6 +1274,16 @@ function createCombatPage(root, dps) {
       $('wpSpeedInfo').textContent =
         '기본 ' + sp.base + ' − 자체 ' + sp.booster + ' − 윈부 ' + sp.wind + ' → ' + sp.stage + '단계 · ' +
         (report.fixed ? '적용 스킬 공속 고정 · ' : '') + fmt(A.delay) + 'ms';
+    }
+    if (report?.wind) {
+      const { off, on } = report.wind;
+      const summary = v => fmt(v.delay) + 'ms' + (v.snipe ? ' × ' + v.count + '회' : '') +
+        ' · ' + fmt(Math.round(v.total)) + ' DPS';
+      const reason = off.stage === on.stage ? '공속 단계 동일' :
+        on.snipe && s.rotation.manual && on.count === s.rotation.casts ? '주력기 횟수 제한' :
+        off.delay === on.delay ? '동작 시간 동일' : '쿨타임 안에 들어가는 횟수 동일';
+      $('wpWindCompare').textContent = report.active.name + ' 기준 · 윈부 끔 ' + summary(off) +
+        ' → 켬 ' + summary(on) + (off.total === on.total ? ' · ' + reason : '');
     }
     $('wpBuffText').textContent =
       '현재 잠재 기준  ' +

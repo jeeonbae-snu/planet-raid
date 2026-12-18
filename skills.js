@@ -28,11 +28,11 @@ const SkillCycle = (() => {
     ],
     보우마스터: [
       ['폭풍의 시', 105, 1, 120, 0, true],
-      ['스트레이프', 120, 4, 720],
+      ['스트레이프', 120, 4, 810],
     ],
     신궁: [
       ['스나이핑', 1500, 2, 900, 4],
-      ['스트레이프', 120, 4, 900],
+      ['스트레이프', 120, 4, 870],
       ['피어싱', 850, 1, 870, 0, false, 2000],
     ],
     나이트로드: [
@@ -130,7 +130,8 @@ const SkillCycle = (() => {
       primary: job === '바이퍼' ? 'auto' : ['신궁', '플레임위자드'].includes(job) ? '1' : '0',
       secondary: job === '신궁' ? '0' : job === '플레임위자드' ? '2' : '1',
       useSnipe: true,
-      manual: job === '신궁',
+      manual: false,
+      archerTiming: 1,
       casts: 4,
       duration: 120,
       reuse: 240,
@@ -183,6 +184,18 @@ const SkillCycle = (() => {
       r.darkSight = r.darkSight === true;
       if (!validMs(r.sightMs)) r.sightMs = 240;
     }
+    if (!r.archerTiming && ['신궁', '보우마스터'].includes(job)) {
+      const sk = r.book[1], mm = job === '신궁';
+      if (sk && sk.delay === (mm ? 900 : 720) && !sk.fixed && !sk.chargeMs && !sk.recoveryMs) {
+        // 예전 기본 프리셋의 횟수 제한만 해제한다. 직접 측정한 주기와 횟수는 유지한다.
+        const sub = r.book[0];
+        if (mm && r.casts === 4 && sub?.cool === 4 && !sub.fixed && sub.delay === 900 &&
+            sk.skill === 120 && sk.hits === 4 && !sk.cool && r.primary === '1' && r.secondary === '0')
+          r.manual = false;
+        sk.delay = mm ? 870 : 810;
+      }
+      r.archerTiming = 1;
+    }
     if (r.useSnipe === undefined) {
       if (job === '신궁' && r.primary === '0' && r.secondary === '1') {
         r.primary = '1';
@@ -226,8 +239,9 @@ const SkillCycle = (() => {
     const charge = sk.chargeMs ?? 0, recovery = sk.recoveryMs ?? 0;
     const setup = usesSight(s, i) ? s.rotation.sightMs : 0;
     // 구버전 동작표의 단계별 시간이 있는 기본값에만 사용. 전체 시간을 직접 넣고 고정할 수도 있다.
-    const reference = s.job === '신궁' && i === 2 && sk.delay === 870
-      ? [630, 690, 720, 780, 870] : s.job === '섀도어' && i === 0 && sk.delay === 1830
+    const reference = s.job === '신궁' && (i === 1 || i === 2) && sk.delay === 870
+      ? [630, 690, 720, 780, 870] : s.job === '보우마스터' && i === 1 && sk.delay === 810
+        ? [600, 660, 720, 750, 810] : s.job === '섀도어' && i === 0 && sk.delay === 1830
         ? [1380, 1500, 1620, 1710] : [];
     const motion = sk.fixed ? sk.delay :
       (reference[speed - 2] ?? Math.ceil((sk.delay * (10 + speed)) / 480) * 30);

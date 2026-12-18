@@ -419,6 +419,15 @@ const SkillDPS = (() => {
     const selected = values[count - 1],
       k = selected.active.index;
     const s = specs[k];
+    // 선택된 연계와 나머지 버프를 고정하고 윈드 부스터 한 가지만 비교한다.
+    const windCase = (wind) => {
+      const test = { ...s, buffs: { ...s.buffs, wind } };
+      const plan = cycle.plan(test);
+      const total = s.buffs.wind === wind ? selected.a.index :
+        evaluate(test, defense, lines, true, target, count).a.index;
+      return { total, stage: plan.speed, delay: plan.delay, count: plan.count, snipe: plan.snipe };
+    };
+    const wind = s.job === '신궁' ? { off: windCase(false), on: windCase(true) } : null;
     let knight = null;
     if (s.job === '다크나이트') {
       const index = (on) =>
@@ -444,6 +453,7 @@ const SkillDPS = (() => {
     }));
     return {
       ...selected,
+      wind,
       knight,
       count,
       comparisons,
