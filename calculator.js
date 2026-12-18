@@ -28,7 +28,6 @@ const Calculator = (() => {
       defaultWay,
       holder: people[0].id,
       leader: people[0].id,
-      mode: 'individual',
       fees,
     };
   }
@@ -47,6 +46,7 @@ const Calculator = (() => {
       const saved = JSON.parse(localStorage.getItem(key));
       if (saved?.people?.length && saved?.items?.length && saved?.costs && saved.fees && saved.key) {
         Split.settings(saved.fees);
+        delete saved.mode;
         const pref = preferences();
         if (['mail','trade','free'].includes(pref.defaultWay)) saved.defaultWay = pref.defaultWay;
         else if (!['mail','trade','free'].includes(saved.defaultWay)) saved.defaultWay = 'mail';
@@ -128,24 +128,11 @@ const Calculator = (() => {
         })
         .join('') || '<p class="spNote">등록한 비용이 없습니다.</p>';
     $('spControls').innerHTML = `<div class="spSettings">
- ${pair(
-   '송금 수수료',
-   dropdown(
-     '송금 수수료 부담 방식',
-     'mode',
-     [
-       ['individual', '각자 부담'],
-       ['shared', '공동 부담'],
-     ],
-     data.mode,
-   ),
- )}
+ ${pair('새 인원 기본 송금 방식', dropdown('기본 송금 방식', 'defaultWay', methods(['mail', 'trade', 'free']), data.defaultWay))}
  ${pair('송금 방식 일괄 적용', dropdown('송금 방식 일괄 적용', 'allWays', [['', '개별 선택'], ...methods(['mail', 'trade', 'free'])], ''))}
  <div class="spStep">${btn('minus', '−', '', 'aria-label="인원 줄이기"' + (data.people.every(p => Split.privateRow(data, p.id)) ? ' disabled' : ''))}<b>${data.people.length}명</b>${btn('person', '+', '', 'aria-label="인원 늘리기"')}</div>
  </div>
- <div class="spPreference">${pair('기본 송금 방식', dropdown('기본 송금 방식', 'defaultWay', methods(['mail', 'trade', 'free']), data.defaultWay))}<span>새 인원과 다음 정산부터 적용</span></div>
- ${data.mode === 'shared' ? '<p class="spNote">수수료를 뺀 순수익을 분배 비율에 맞춰요.</p>' : ''}
- <div class="spPolicy">${h('직거래 ' + data.fees.trade + '% · 택배 ' + data.fees.mail + '% · ' + fmt(Split.money(data.fees.threshold)) + ' 메소부터 적용 · 택배 기본료 ' + fmt(Split.money(data.fees.postage)) + ' 메소')} ${btn('fees', '변경', 'spLink')}</div>`;
+ <div class="spPolicy">${h('각자 부담 · 직거래 ' + data.fees.trade + '% · 택배 ' + data.fees.mail + '% · ' + fmt(Split.money(data.fees.threshold)) + ' 메소부터 적용 · 택배 기본료 ' + fmt(Split.money(data.fees.postage)) + ' 메소')} ${btn('fees', '변경', 'spLink')}</div>`;
     const columns = `<div class="spRow spCols"><span>닉네임</span><span>비율</span><span>받는 방식</span><span>지출 보전</span><span>입력할 금액</span><span>분배 수수료</span><span>실수령액</span><span>순수익</span></div>`;
     const member = (p, i) => {
           const ref = 'people.' + i + '.',
