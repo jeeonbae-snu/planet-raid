@@ -473,10 +473,14 @@ function partyHint(msg = '') {
     ? [editorParty.characterType, editorParty.nick].filter(Boolean).join(' · ')
     : '');
 }
+function partyLink(source) {
+  const member = source.members.find(m => m.id === source.mine);
+  return {id:source.team,title:source.group.title,nick:member.nick,characterType:member.characterType || ''};
+}
 function applyParty(source) {
   const member = source.members.find(m => m.id === source.mine);
   const plan = source.group.plan;
-  editorParty = {id:source.team,title:source.group.title,nick:member.nick,characterType:member.characterType || ''};
+  editorParty = partyLink(source);
   if (member.job) {
     $('job').innerHTML = rosterOptions(member.job);
     $('job').value = member.job;
@@ -591,7 +595,7 @@ function fromForm() {
 }
 function updateForm() {
   const e = fromForm();
-  $('save').disabled = !e || partyLoading;
+  $('save').disabled = $('scheduleToParty').disabled = !e || partyLoading;
   updateTimeTools(e);
   $('duration').textContent = e
     ? e.end === null ? '총 시간에서 제외' : (S.mins(e.end) >= 1440 ? '다음 날 ' + S.time(S.mins(e.end) % 1440) + ' 종료 · ' : '') +
@@ -603,7 +607,7 @@ function updateForm() {
   const matches = [-1, 0, 1]
     .flatMap((n) => S.events(db, week + n * S.week))
     .filter((x) => !(x.id === e.id && x.w === week) && S.overlaps({ from, to }, x));
-  if (e.party && matches.some(x => x.party?.id === e.party.id && x.from === from && x.boss === e.boss)) {
+  if (e.party && duplicateParty(e, e.party.id)) {
     $('save').disabled = true;
     $('conflict').textContent = '같은 공대와 보스가 이미 이 시각에 등록돼 있어요. 기존 일정을 수정해 주세요.';
     return;
@@ -614,7 +618,22 @@ function updateForm() {
     $('conflict').textContent =
       ($('conflict').textContent ? $('conflict').textContent + ' ' : '') + '시간 겹침 · ' + matches.map((x) => x.job + ' ' + BOSSES[x.boss].short + ' ' + x.start).join(', ');
 }
-function commit(remove = false) {
+function duplicateParty(row, team) {
+  const { from } = S.span(row, week);
+  return [-1, 0, 1].some(n => S.events(db, week + n * S.week).some(x =>
+    !(x.id === row.id && x.w === week) && x.party?.id === team && x.from === from && x.boss === row.boss));
+}
+$('scheduleToParty').onclick = () => {
+  const row = fromForm();
+  if (!row || partyLoading || !$('editForm').reportValidity()) return;
+  RaidTeams.fromSchedule(row, $('repeat').selectedOptions[0].textContent, source => {
+    ++partyRequest;
+    editorParty = partyLink(source);
+    updateForm();
+    commit(false, '일정을 저장하고 ' + source.group.title + '에 반영했어요.');
+  });
+};
+function commit(remove = false, success = '') {
   const row = fromForm();
   if (!remove && (!row || $('save').disabled)) return;
   const id = editing?.id || crypto.randomUUID();
@@ -640,7 +659,7 @@ function commit(remove = false) {
   $('editor').close();
   store();
   render();
-  notify(remove ? '일정을 삭제했어요.' : '일정을 저장했어요.');
+  notify(success || (remove ? '일정을 삭제했어요.' : '일정을 저장했어요.'));
 }
 function calendarRows() {
   const filter = $('jobFilter').value;

@@ -486,3 +486,14 @@
   #gFixed .timeParts { padding-inline: 0; gap: 0; }
   #gFixed .timeParts select { padding: 0; font-size: 1rem; }
 }
+.schedulePartyRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+#scheduleToParty { min-height: 42px; padding-inline: 12px; color: var(--mint); }
+#gPlanSummary { padding: 12px; background: #111620; border-radius: 10px; }
+#gPlanSummary strong, #gPlanPrevious { display: block; }
+#gPlanSummary strong { color: var(--mint); }
+#gPlanPrevious:empty { display: none; }

@@ -72,8 +72,7 @@ const RaidTeams = (() => {
       }
       if (success) notify(success);
       if (next.team && next.isLeader && ['create','setup'].includes(action)) {
-        const { nick, job, characterType: type } = mine();
-        db.raidCharacters = [{nick,job,type}, ...(db.raidCharacters || []).filter(c=>c.nick !== nick)].slice(0, 30);
+        rememberCharacter();
         store();
         if (registerAfter) register();
       }
@@ -263,6 +262,91 @@ const RaidTeams = (() => {
     };
     update();
   }
+  function rememberCharacter() {
+    const { nick, job, characterType: type } = mine();
+    db.raidCharacters = [{nick,job,type}, ...(db.raidCharacters || []).filter(c=>c.nick !== nick)].slice(0, 30);
+  }
+
+  // 개인 일정은 선택한 범위로 저장하고, 공대에는 보스와 매주 고정 시간만 보낸다.
+  async function fromSchedule(row, scope, done) {
+    if (busy) return partyHint('공대 정보를 불러오는 중이에요. 잠시 후 다시 시도해 주세요.');
+    const heading = '공대에 반영';
+    show(heading, '<p>공대 목록을 불러오는 중…</p>');
+    const pending = $('gForm');
+    let teams;
+    try {
+      const result = await post({ action:'list', forSchedule:true });
+      if (!Array.isArray(result.teams)) throw Error();
+      teams = result.teams;
+    } catch {
+      if (modal.open && $('gForm') === pending)
+        show(heading, '<p>공대 목록을 불러오지 못했어요. 연결을 확인해 주세요.</p>', null, null, act('close','돌아가기'));
+      return;
+    }
+    if (!modal.open || $('gForm') !== pending) return;
+    const { boss, day, start, end, job } = row;
+    const plan = { boss, slot:{day,start,end} };
+    const describe = p => p ? bossLabel(p.boss) + ' · ' +
+      (p.slot ? '매주 ' + DAYS[p.slot.day] + '요일 ' + Presets.title(p.slot) : '비고정') : '미지정';
+    const characters = (db.raidCharacters || []).filter(c => c.job === job);
+    const linked = teams.find(t => t.id === row.party?.id);
+    show(heading,
+      '<label>반영할 공대<select id="gDestination">' +
+      options([...teams.map(t=>t.id),''],[...teams.map(t=>t.title),'새 공대 만들기']) + '</select></label>' +
+      '<p id="gPlanSummary"><span id="gPlanPrevious"></span><strong>반영 후 · ' + h(describe(plan)) + '</strong></p>' +
+      '<div id="gNewParty">' +
+        input('공대 이름','title','', '예) 파라다이스 2공대', 'maxlength="32" required') +
+        (characters.length ? '<label>저장한 ' + h(job) + '<select id="gScheduleCharacter">' +
+          options(['',...characters.map((_,i)=>i)],['직접 입력',...characters.map(c=>c.nick)]) + '</select></label>' : '') +
+        '<div class="pair"><label>' + h(job) + ' 캐릭터<select name="characterType">' +
+        options(['본캐','배럭']) + '</select></label>' + nickField() + '</div></div>' +
+      '<p>내 시간표 · ' + h(scope) + (row.party ? ' <span id="gRelink"></span>' : '') + '</p>',
+      '저장하고 반영', async values => {
+        const target = selected();
+        if (target && duplicateParty(row, target.id))
+          return message('이 공대의 같은 보스 일정이 해당 시각에 이미 있어요.');
+        busy = true;
+        const submit = modal.querySelector('button[type=submit]');
+        submit.disabled = picker.disabled = true;
+        modal.oncancel = e => e.preventDefault();
+        try {
+          const next = await post(target
+            ? { action:'setPlan', team:target.id, previous:target.plan, plan }
+            : { action:'create', ...values, job, plan });
+          if (!next.team || !next.isLeader) throw Error();
+          state = next;
+          team = next.team;
+          if (!target) rememberCharacter();
+          modal.close();
+          done(next);
+          draw();
+        } catch (e) {
+          message(e.status ? e.message : '공대에 반영하지 못했어요. 공대 목록을 다시 확인해 주세요.');
+        } finally {
+          modal.oncancel = null;
+          submit.disabled = picker.disabled = busy = false;
+        }
+      }, act('close','취소'));
+    const picker = $('gDestination');
+    const selected = () => teams.find(t => t.id === picker.value);
+    picker.value = linked?.id || '';
+    picker.onchange = () => {
+      const target = selected();
+      message('');
+      $('gNewParty').hidden = !!target;
+      for (const el of $('gNewParty').querySelectorAll('input,select')) el.disabled = !!target;
+      $('gPlanPrevious').textContent = target ? '기존 · ' + describe(target.plan) : '';
+      if (row.party) $('gRelink').textContent = target?.id === row.party.id ? '' : '· 기존 공대 연결 변경';
+      modal.querySelector('button[type=submit]').textContent = target ? '저장하고 반영' : '저장하고 공대 만들기';
+    };
+    picker.onchange();
+    if ($('gScheduleCharacter')) $('gScheduleCharacter').onchange = e => {
+      const c = characters[e.target.value];
+      $('gForm').elements.nick.value = c?.nick || '';
+      $('gForm').elements.characterType.value = c?.type || '본캐';
+    };
+    picker.focus();
+  }
   function register() {
     selectPage('personal');
     openEditor(null, null, mine().job || '', state);
@@ -447,5 +531,5 @@ const RaidTeams = (() => {
   }
   setInterval(refresh, 30000);
   document.addEventListener('visibilitychange', refresh);
-  return { post };
+  return { post, fromSchedule };
 })();
