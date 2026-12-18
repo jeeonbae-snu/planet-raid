@@ -195,6 +195,10 @@ const SkillDPS = (() => {
         sk.retain = ['페럴라이즈', '체인 라이트닝'].includes(name) ? 70 : 100;
       if (!elements.includes(sk.element)) sk.element = skillTypes[names[i]] || '무속성';
     });
+    if (s.job === '캡틴') {
+      r.homing = r.homing !== false;
+      if (!Number.isFinite(r.homingUptime) || r.homingUptime < 0 || r.homingUptime > 100) r.homingUptime = 100;
+    }
     if (s.job === '다크나이트') {
       r.achilles = r.achilles === true;
       r.berserk = r.berserk !== false;
@@ -261,7 +265,11 @@ const SkillDPS = (() => {
         const critical = main ? a.critical.main : a.critical.sub;
         const coeff = a.selfFactor * critical.coefficient * rate;
         const effect = attack(s, sk, rule);
-        const { n, weight } = coverage(names[idx], sk, count, s.characterLevel);
+        const { n, weight: baseWeight } = coverage(names[idx], sk, count, s.characterLevel);
+        // 호밍이 걸린 첫 대상에만 적용한다. 고정 추가 피해와 소환수는 제외한다.
+        const homing = s.job === '캡틴' && s.rotation.homing ? 0.2 * s.rotation.homingUptime / 100 : 0;
+        const weight = baseWeight + homing;
+        if (homing) effect.status += ' · 호밍 1타깃 +' + Number((homing * 100).toFixed(2)) + '%';
         const before = ((a.index - fixed) * coeff * weight) / a.perSec + rate * sk.hits * n * a.extraPerHit;
         const raw = before * effect.charge;
         return {
