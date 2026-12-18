@@ -12,7 +12,7 @@ const Presets = (() => {
     return { start, end: clock.time(endMin) };
   }
   const hourAfter = (start) => clock.time(clock.mins(start) + 60);
-  const title = (e) => e.start + ' – ' + visible(e.end);
+  const title = (e) => e.end === null ? e.start + ' 시작 · 종료 미정' : e.start + ' – ' + visible(e.end);
   const sameTime = (a, b) => a.start === b.start && a.end === b.end;
   function defaultTime(db) {
     const items = db.timePresets || [];
@@ -29,8 +29,9 @@ const Presets = (() => {
     return saved;
   }
   const snapshot = (rows) =>
-    rows.map(({ day, job, boss, start, end, memo = '' }) => ({ day, job, boss, start, end, memo }));
-  const fingerprint = (e) => JSON.stringify([e.day, e.job, e.boss, e.start, e.end]);
+    rows.map(({ day, job, boss, start, end, memo = '', party }) =>
+      ({ day, job, boss, start, end, memo, ...(party ? {party:{...party}} : {}) }));
+  const fingerprint = (e) => JSON.stringify([e.day, e.job, e.boss, e.start, e.end, e.party?.id]);
   function plan(db, w, rows) {
     const existing = clock.events(db, w);
     const busy = [...clock.events(db, w - clock.week), ...existing, ...clock.events(db, w + clock.week)];
@@ -39,7 +40,7 @@ const Presets = (() => {
       const key = fingerprint(row);
       const duplicate = seen.has(key);
       const span = clock.span(row, w);
-      const conflict = !duplicate && busy.some((other) => other.from < span.to && span.from < other.to);
+      const conflict = !duplicate && busy.some((other) => clock.overlaps(span, other));
       if (!duplicate) {
         seen.add(key);
         busy.push(span);
@@ -75,11 +76,13 @@ function setClock(which, value) {
   $(which + 'M').value = m;
 }
 function editorTimes() {
+  if ($('noEnd').checked) return { start: readClock('start'), end: null };
   return Presets.range(readClock('start'), readClock('end'));
 }
 function fillTimes(e) {
   setClock('start', e.start);
-  setClock('end', e.end);
+  $('noEnd').checked = e.end === null;
+  setClock('end', e.end ?? Presets.hourAfter(e.start));
   $('timeStatus').textContent = '';
 }
 function refreshTimeSelect() {
@@ -98,6 +101,7 @@ function updateTimeTools(e) {
   $('chooseTime').value = saved?.id || '';
   $('saveTime').disabled = !e || !!saved;
   $('saveTime').querySelector('span').textContent = saved ? '저장됨' : '시간 저장';
+  $('endH').disabled = $('endM').disabled = $('noEnd').checked;
   $('oneHour').disabled = !!e && e.end === Presets.hourAfter(e.start);
 }
 function setHour() {
@@ -132,7 +136,7 @@ function renderPresets() {
         const name = isWeek ? p.name : Presets.title(p);
         const detail = isWeek
           ? '일정 ' + p.rows.length + '개 · 직업 ' + new Set(p.rows.map((e) => e.job)).size + '개'
-          : S.duration(S.mins(p.end) - S.mins(p.start));
+          : p.end === null ? '시작만 알림' : S.duration(S.minutes(p));
         return (
           '<div class="savedEntry"><div><strong>' +
           escapeHtml(name) +
@@ -233,7 +237,10 @@ function setupPresets() {
     if (id === 'endH' || id === 'endM') $('timeStatus').textContent = '';
     updateForm();
   };
-  $('oneHour').onclick = setHour;
+  $('oneHour').onclick = () => {
+    $('noEnd').checked = false;
+    setHour();
+  };
   $('saveTime').onclick = () => {
     const t = editorTimes();
     if (!t) return;

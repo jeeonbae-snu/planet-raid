@@ -10,6 +10,32 @@ const Rewards = (() => {
     const raw = text.replaceAll(',', '');
     return raw.length <= 18 ? BigInt(raw).toString() : null;
   }
+  function korean(value) {
+    let n = BigInt(value);
+    const parts = [];
+    for (const unit of ['', '만', '억', '조', '경']) {
+      const group = n % 10000n;
+      if (group) parts.unshift(format(group) + unit);
+      n /= 10000n;
+    }
+    return parts.join(' ') || '0';
+  }
+  // 숫자 개수 기준으로 커서를 복원해 중간 수정과 붙여넣기가 가능하게 한다.
+  function moneyInput(el, event) {
+    if (event?.isComposing) return;
+    const raw = el.value.trim();
+    if (event?.inputType === 'insertFromPaste' && amount(raw) == null) return;
+    if (!/^[\d,]*$/.test(raw)) return;
+    const digits = raw.replaceAll(',', '');
+    if (digits.length > 18) return;
+    const before = el.value.slice(0, el.selectionStart);
+    const right = digits.length - before.replace(/\D/g, '').length;
+    el.value = digits ? format(digits) : '';
+    let pos = el.value.length;
+    for (let count = 0; pos && count < right;) if (el.value[--pos] !== ',') count++;
+    if (event?.inputType === 'deleteContentBackward' && el.value[pos - 1] === ',') pos--;
+    el.setSelectionRange(pos, pos);
+  }
   function records(db, w, job = '') {
     const prefix = key(w, '');
     return Object.entries(db.rewards || {})
@@ -39,6 +65,6 @@ const Rewards = (() => {
   function remove(db, w, id) {
     if (db.rewards) delete db.rewards[key(w, id)];
   }
-  return { key, amount, format, records, total, save, remove };
+  return { key, amount, format, korean, moneyInput, records, total, save, remove };
 })();
 if (typeof module !== 'undefined') module.exports = Rewards;

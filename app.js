@@ -189,7 +189,7 @@ function drawHero(now = Date.now()) {
     }
     $('status').textContent = '다음 레이드';
     $('nextName').textContent = '예정된 일정이 없어요';
-    $('nextDate').textContent = '일정 추가에서 새 레이드를 등록하세요.';
+    $('nextDate').textContent = '';
     return;
   }
   const b = BOSSES[event.boss];
@@ -234,11 +234,12 @@ function render(scrollToToday = false) {
   renderEarnings();
   const count = viewRows.length,
     cleared = viewRows.filter((e) => e.done).length;
-  const total = viewRows.reduce((n, e) => n + S.mins(e.end) - S.mins(e.start), 0);
+  const total = viewRows.reduce((n, e) => n + S.minutes(e), 0);
+  const unknown = viewRows.filter((e) => e.end === null).length;
   $('range').textContent = S.md(week) + ' – ' + S.md(week + 6 * S.day);
   $('range').title = S.date(week) + ' ~ ' + S.date(week + 6 * S.day);
   $('summary').innerHTML =
-    icon('cal') + ' 일정 <b>' + count + '개</b><i></i>' + icon('clock') + ' <b>' + S.duration(total) + '</b>';
+    icon('cal') + ' 일정 <b>' + count + '개</b><i></i>' + icon('clock') + ' <b>' + S.duration(total) + '</b>' + (unknown ? ' · 종료 미정 ' + unknown + '개 제외' : '');
   $('clearCount').innerHTML =
     '클리어 <b>' +
     cleared +
@@ -291,12 +292,13 @@ function eventHtml(e, isList, style = '', size = '') {
   const b = BOSSES[e.boss];
   const income = db.rewards?.[Rewards.key(e.w, e.id)];
   const awardLabel = income ? Rewards.format(income.amount) + ' 메소 · 보상 수정' : '보상 기록';
-  const label = escapeHtml(DAYS[e.day] + '요일 ' + Presets.title(e) + ' ' + e.job + ' ' + b.short);
-  const memo = escapeHtml(e.memo || '');
+  const label = escapeHtml(DAYS[e.day] + '요일 ' + Presets.title(e) + ' ' + e.job + ' ' + b.short + (e.party ? ' ' + e.party.title : ''));
+  const memo = escapeHtml([e.party?.title, e.party?.nick, e.memo].filter(Boolean).join(' · '));
   return (
     '<div class="' +
     (isList ? 'listRaid' : 'raid') +
     (e.done ? ' done' : '') +
+    (e.end === null ? ' noEnd' : '') +
     size +
     '" style="--tone:' +
     b.color +
@@ -324,10 +326,9 @@ function eventHtml(e, isList, style = '', size = '') {
     '</span>' +
     '<span class="time">' +
     e.start +
-    ' – ' +
-    Presets.visible(e.end) +
+    (e.end === null ? ' 시작' : ' – ' + Presets.visible(e.end)) +
     '</span><span class="jobName">' +
-    escapeHtml(jobName(e.job)) +
+    escapeHtml(jobName(e.job) + (!isList && e.party ? ' · ' + e.party.title : '')) +
     '</span>' +
     (memo && isList ? '<span class="memo">' + memo + '</span>' : '') +
     '</button>' +
@@ -376,7 +377,7 @@ function lanes(rows, axis) {
   const ends = [];
   const events = rows.map((e) => {
     const y = axis.y(S.mins(e.start)),
-      bottom = axis.y(S.mins(e.end));
+      bottom = axis.y(S.visualEnd(e));
     let col = ends.findIndex((t) => t <= y + 0.001);
     if (col < 0) col = ends.length;
     const height = Math.max(34, bottom - y);
@@ -465,13 +466,93 @@ function renderWeek() {
     columns +
     '</div></div>';
 }
-function openEditor(e, proposal = null, pickedJob = '') {
+// 시간표에는 공대 ID와 표시용 이름, 내 캐릭터만 복사한다. 공대 편집·삭제와 독립적이다.
+let editorParty = null, partyRequest = 0, partyLoading = false;
+function partyHint(msg = '') {
+  $('schedulePartyHint').textContent = msg || (editorParty
+    ? [editorParty.characterType, editorParty.nick].filter(Boolean).join(' · ')
+    : '');
+}
+function applyParty(source) {
+  const member = source.members.find(m => m.id === source.mine);
+  const plan = source.group.plan;
+  editorParty = {id:source.team,title:source.group.title,nick:member.nick,characterType:member.characterType || ''};
+  if (member.job) {
+    $('job').innerHTML = rosterOptions(member.job);
+    $('job').value = member.job;
+  }
+  if (plan?.boss) $('boss').value = plan.boss;
+  if (plan?.slot) {
+    $('day').value = plan.slot.day;
+    fillTimes(plan.slot);
+  }
+  $('repeat').value = plan?.slot && !editing ? 'weekly' : 'once';
+  partyHint();
+}
+function partyOptions(teams) {
+  const selected = editorParty?.id || '';
+  const list = [...teams];
+  if (selected && !list.some(t => t.id === selected)) list.unshift({id:selected,title:editorParty.title});
+  $('scheduleParty').innerHTML = options(['',...list.map(t=>t.id)],['직접 등록',...list.map(t=>t.title)]);
+  $('scheduleParty').value = selected;
+}
+async function setupPartyPicker(event, initial) {
+  const request = ++partyRequest;
+  partyLoading = false;
+  editorParty = event?.party || null;
+  if (initial) applyParty(initial);
+  else partyHint();
+  partyOptions(initial?.teams || []);
+  if (initial) return;
+  try {
+    const {teams} = await RaidTeams.post({action:'list'});
+    if (partyRequest !== request || !$('editor').open) return;
+    partyOptions(teams || []);
+    if (editorParty && !teams?.some(t=>t.id===editorParty.id))
+      partyHint('현재 명단에 없는 공대예요. 기존 개인 일정은 유지돼요.');
+  } catch {
+    if (partyRequest === request) partyHint('공대 목록을 불러오지 못했어요. 직접 등록하거나 기존 일정을 수정할 수 있어요.');
+  }
+}
+$('scheduleParty').onchange = async (event) => {
+  const request = ++partyRequest;
+  const team = event.target.value;
+  if (!team) {
+    editorParty = null;
+    partyLoading = false;
+    $('repeat').value = 'once';
+    partyHint();
+    updateForm();
+    return;
+  }
+  partyLoading = true;
+  partyHint('공대 설정을 불러오는 중…');
+  updateForm();
+  try {
+    const source = await RaidTeams.post({action:'view',team});
+    if (partyRequest !== request || !$('editor').open) return;
+    if (!source.team) throw Error('공대 참여 상태를 확인하세요.');
+    applyParty(source);
+  } catch {
+    if (partyRequest !== request) return;
+    $('scheduleParty').value = editorParty?.id || '';
+    partyHint('공대를 불러오지 못해 이전 설정을 유지했어요.');
+  } finally {
+    if (partyRequest === request) {
+      partyLoading = false;
+      updateForm();
+    }
+  }
+};
+function openEditor(e, proposal = null, pickedJob = '', source = null) {
   editing = e || null;
   $('editTitle').textContent = proposal ? '일정 이동' : e ? '일정 수정' : '일정 추가';
   $('previousTime').hidden = !proposal;
   $('previousTime').textContent = proposal ? '기존 일정 · ' + DAYS[e.day] + '요일 ' + Presets.title(e) : '';
   $('save').textContent = proposal ? '이동 저장' : '저장';
   $('remove').hidden = !e || !!proposal;
+  $('scheduleSplit').hidden = !e || !!proposal;
+  $('scheduleSplit').disabled = false;
   const chosenJob = e?.job || pickedJob || $('jobFilter').value || preferredJob();
   $('job').innerHTML = rosterOptions(chosenJob);
   $('job').value = chosenJob;
@@ -491,6 +572,7 @@ function openEditor(e, proposal = null, pickedJob = '') {
     ['선택한 주만', series ? '모든 주의 반복 일정' : '선택한 주부터 매주 반복'],
   );
   $('repeat').value = 'once';
+  setupPartyPicker(e, source);
   updateForm();
   $('editor').showModal();
 }
@@ -499,6 +581,7 @@ function fromForm() {
   if (!times) return null;
   return {
     id: editing?.id,
+    ...(editorParty ? {party:{...editorParty}} : {}),
     job: $('job').value,
     boss: $('boss').value,
     day: Number($('day').value),
@@ -508,10 +591,10 @@ function fromForm() {
 }
 function updateForm() {
   const e = fromForm();
-  $('save').disabled = !e;
+  $('save').disabled = !e || partyLoading;
   updateTimeTools(e);
   $('duration').textContent = e
-    ? (S.mins(e.end) >= 1440 ? '다음 날 ' + S.time(S.mins(e.end) % 1440) + ' 종료 · ' : '') +
+    ? e.end === null ? '총 시간에서 제외' : (S.mins(e.end) >= 1440 ? '다음 날 ' + S.time(S.mins(e.end) % 1440) + ' 종료 · ' : '') +
       S.duration(S.mins(e.end) - S.mins(e.start))
     : '서로 다른 시작과 종료 시각을 선택해 주세요.';
   $('conflict').textContent = '';
@@ -519,16 +602,26 @@ function updateForm() {
   const { from, to } = S.span(e, week);
   const matches = [-1, 0, 1]
     .flatMap((n) => S.events(db, week + n * S.week))
-    .filter((x) => !(x.id === e.id && x.w === week) && from < x.to && to > x.from);
+    .filter((x) => !(x.id === e.id && x.w === week) && S.overlaps({ from, to }, x));
+  if (e.party && matches.some(x => x.party?.id === e.party.id && x.from === from && x.boss === e.boss)) {
+    $('save').disabled = true;
+    $('conflict').textContent = '같은 공대와 보스가 이미 이 시각에 등록돼 있어요. 기존 일정을 수정해 주세요.';
+    return;
+  }
+  if (S.events(db, week).some(x => x.id !== e.id && x.day === e.day && (e.end === null || x.end === null)))
+    $('conflict').textContent = '종료 미정 일정은 시작 시각만 비교해요.';
   if (matches.length)
     $('conflict').textContent =
-      '시간 겹침 · ' + matches.map((x) => x.job + ' ' + BOSSES[x.boss].short + ' ' + x.start).join(', ');
+      ($('conflict').textContent ? $('conflict').textContent + ' ' : '') + '시간 겹침 · ' + matches.map((x) => x.job + ' ' + BOSSES[x.boss].short + ' ' + x.start).join(', ');
 }
 function commit(remove = false) {
   const row = fromForm();
-  if (!remove && !row) return;
+  if (!remove && (!row || $('save').disabled)) return;
   const id = editing?.id || crypto.randomUUID();
-  if (!remove) db.lastJob = row.job;
+  if (!remove) {
+    db.lastJob = row.job;
+    if (row.party && db.myJobs?.length && !db.myJobs.includes(row.job)) db.myJobs.push(row.job);
+  }
   const key = S.date(week);
   const every = $('repeat').value === 'weekly';
   const original = db.series.find((e) => e.id === id);
@@ -589,8 +682,8 @@ function tick() {
   }
   if (db.alarm) {
     const messages = [];
-    for (const e of [...S.events(db, w), ...S.events(db, w + S.week)]) {
-      if (e.done || e.to <= now) continue;
+    for (const e of [...S.events(db, w - S.week), ...S.events(db, w), ...S.events(db, w + S.week)]) {
+      if (e.done || (e.end !== null && e.to <= now)) continue;
       for (const lead of offsets(db.lead)) {
         const t = e.from - lead * S.minute;
         if (lastCheck < t && t <= now && now - t < S.minute)
@@ -674,6 +767,16 @@ $('board').onclick = (event) => {
   }
 };
 setupPresets();
+$('editForm').addEventListener('input', () => {
+  if (editing) $('scheduleSplit').disabled = true;
+});
+$('scheduleSplit').onclick = () => {
+  const event = editing;
+  if (!event) return;
+  $('editor').close();
+  $('splitTab').click();
+  Calculator.forEvent(event);
+};
 $('editForm').onsubmit = (e) => {
   e.preventDefault();
   commit();

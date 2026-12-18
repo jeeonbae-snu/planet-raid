@@ -1,5 +1,5 @@
 // 공대 데이터는 서버에서, 개인 일정과 메소 기록은 기존 브라우저에서 관리합니다.
-(() => {
+const RaidTeams = (() => {
   const main = $('partyPage'),
     body = $('partyBody'),
     modal = $('partyModal'),
@@ -41,7 +41,7 @@
   }
   for (const page of pages) $(page + 'Tab').onclick = () => selectPage(page);
   const post = RaidAccess.party;
-  async function load(action, payload = {}, success = '', quiet = false) {
+  async function load(action, payload = {}, success = '', quiet = false, registerAfter = false) {
     if (busy) return;
     busy = true;
     const args = { team, action, ...payload };
@@ -71,6 +71,12 @@
         }
       }
       if (success) notify(success);
+      if (next.team && next.isLeader && ['create','setup'].includes(action)) {
+        const { nick, job, characterType: type } = mine();
+        db.raidCharacters = [{nick,job,type}, ...(db.raidCharacters || []).filter(c=>c.nick !== nick)].slice(0, 30);
+        store();
+        if (registerAfter) register();
+      }
     } catch (e) {
       if (e.status === 403 || !state) {
         state = null;
@@ -95,9 +101,9 @@
   }
   const stats = ['job', 'level', 'bossAtk', 'ignoreAtk'];
   const statNames = ['직업', '레벨', '보공스공', '방무스공'];
-  const hasStats = (m) => stats.some((key) => m[key] != null);
+  const hasStats = (m) => !!m.note || stats.some((key) => m[key] != null);
   function statCard(m) {
-    return `<div class="gMe">${stats.map((key, i) => `<div>${statNames[i]}<b>${h(m[key] || '미등록')}</b></div>`).join('')}</div>`;
+    return `<div class="gMe">${stats.map((key, i) => `<div>${statNames[i]}<b>${h(m[key] || '미등록')}</b></div>`).join('')}${m.note ? '<div class="gNote">특이사항<b>' + h(m.note) + '</b></div>' : ''}</div>`;
   }
   function accessNote() {
     const change = state.signedIn
@@ -113,7 +119,7 @@
       <div class="gWelcome">
         <div class="gBossLine">${['핑크빈', '두꺼비', '요괴', '반레온'].map(sprite).join('')}</div>
         <h2>공대원 스펙 관리</h2>
-        <p>공대장은 전체 명단에서 캐릭터 정보를 관리하고, 공대원은 내 스펙만 확인할 수 있어요.</p>
+        <p>공대장은 전체 명단을, 공대원은 본인 스펙만 볼 수 있어요.</p>
         <div class="gButtons">${act('create', icon('add') + '공대 만들기', 'primary')}${act('join', '코드로 참여')}</div>
         ${accessNote()}
       </div>
@@ -129,7 +135,7 @@
       ${members
         .map(
           (m) => `<div class="gTR">
-        <b>${h(m.nick)}${m.id === state.mine ? ' · 나' : ''}</b>
+        <b>${h(m.nick)}${m.id === state.mine ? ' · 나' : ''}${m.note ? '<small class="gNote">' + h(m.note) + '</small>' : ''}</b>
         ${stats.map((key, i) => `<span data-label="${statNames[i]}">${h(m[key] || '–')}</span>`).join('')}
         <div>${m.ticket ? chip('초대 대기') : chip('연결됨', 'good')}</div>
         <div class="gButtons">
@@ -161,15 +167,21 @@
       )}</select>${chip(lead ? '공대장' : '공대원', lead ? 'gold' : '')}</div>
       <div class="gButtons">${act('join', '코드로 참여')}${act('create', icon('add') + '공대 만들기')}${lead ? act('setup', '공대 설정') : act('leave', '공대 탈퇴')}</div>
     </div>
+    <div class="gSchedule gRow">
+      <div><strong>${state.group.plan ? h(bossLabel(state.group.plan.boss)) : '보스 미지정'}</strong>
+      <span>${state.group.plan?.slot ? '매주 ' + DAYS[state.group.plan.slot.day] + '요일 · ' + Presets.title(state.group.plan.slot) : '비고정 일정'}</span>
+      <small>${h([mine().characterType, mine().nick, mine().job].filter(Boolean).join(' · '))}</small></div>
+      ${act('register', icon('add') + '내 시간표에 등록')}
+    </div>
     <section class="gPanel gRoster">
       ${
         lead
           ? `<div class="gRow"><h2>공대원 스펙 <span>${members.length}명</span></h2><div class="gButtons">${act('invite', '공대원 초대')}${act('add', icon('add') + '공대원 추가', 'primary')}</div></div>
-      <p>직접 추가한 공대원에게는 명단의 ‘코드’에서 전용 코드를 전달하세요.</p>${leaderTable(members)}`
-          : `<div class="gRow"><h2>내 스펙</h2>${chip(mine().nick, 'good')}</div>${statCard(mine())}<p>등록된 정보를 변경하려면 공대장에게 요청하세요.</p>`
+      ${leaderTable(members)}`
+          : `<div class="gRow"><h2>내 스펙</h2>${chip(mine().nick, 'good')}</div>${statCard(mine())}`
       }
     </section>
-    <div class="gFooter gRow"><span>${lead ? '공대원은 자기 스펙만 볼 수 있어요.' : '내 스펙은 나와 공대장만 볼 수 있어요.'}</span>${act('refresh', '새로고침')}</div>${accessNote()}`;
+    <div class="gFooter gRow"><span>${lead ? '스펙 수정은 공대장만 가능해요.' : '스펙 수정은 공대장에게 요청하세요.'}</span>${act('refresh', '새로고침')}</div>${accessNote()}`;
     $('gChoose').value = team;
     $('gChoose').onchange = (e) => load('view', { team: e.target.value });
   }
@@ -186,18 +198,74 @@
   const nickField = (nick = '', required = true) =>
     input('닉네임', 'nick', nick, '게임 내 캐릭터 이름', 'maxlength="20" ' + (required ? 'required' : ''));
   function groupForm(edit) {
+    const profile = edit ? mine() : null;
+    const plan = edit ? state.group.plan : null;
+    const fixed = plan?.slot;
+    const hours = Array.from({length:24}, (_,i) => S.pad(i+1));
+    const minutes = Array.from({length:60}, (_,i) => S.pad(i));
+    const clock = (key, label) => `<div role="group" aria-label="${label}"><span>${label}</span>
+      <div class="timeParts"><select id="${key}H" aria-label="공대 ${label} 시">${options(hours)}</select>
+      <span>:</span><select id="${key}M" aria-label="공대 ${label} 분">${options(minutes)}</select></div></div>`;
+    const characters = db.raidCharacters || [];
     show(
       edit ? '공대 설정' : '공대 만들기',
-      input('공대 이름', 'title', edit ? state.group.title : '', '예) 별빛 공대', 'maxlength="32" required') +
-        (edit
-          ? ''
-          : nickField() +
-            '<p>이 닉네임으로 공대장에 등록돼요. 공대원을 직접 추가하거나 초대 코드를 전달할 수 있어요.</p>'),
-      edit ? '이름 저장' : '공대 만들기',
-      (values) =>
-        load(edit ? 'setup' : 'create', values, edit ? '공대 이름을 변경했어요.' : '공대를 만들었어요.'),
+      input('공대 이름', 'title', edit ? state.group.title : '', '예) 파라다이스 2공대', 'maxlength="32" required') +
+      (characters.length && !edit ? `<label>저장한 캐릭터<select id="gSavedCharacter"><option value="">직접 입력</option>${options(
+        characters.map((_,i) => i), characters.map(c => [c.type, c.nick, c.job].filter(Boolean).join(' · ')))}</select></label>` : '') +
+      `<div class="pair"><label>캐릭터 구분<select name="characterType" id="gType">${options(['본캐','배럭'])}</select></label>
+        ${nickField(profile?.nick)}</div>
+      <div class="pair"><label>내 직업<select id="gMyJob" name="job"><option value="">미등록</option>${jobOptions()}</select></label>
+        <label>공대 보스<select id="gBoss" name="boss"><option value="">나중에 선택</option>${options(Object.keys(BOSSES),Object.keys(BOSSES).map(bossLabel))}</select></label></div>
+      <label>일정 유형<select id="gMode">${options(['free','fixed'],['비고정 · 매번 직접 지정','고정 · 매주 같은 시간'])}</select></label>
+      <div id="gFixed" hidden>
+        <label>고정 요일<select id="gDay">${options(DAYS.map((_, i) => i),DAYS.map(d=>d+'요일'))}</select></label>
+        <div class="pair clocks">${clock('gStart','시작')}${clock('gEnd','종료')}</div>
+        <label class="endOption"><input type="checkbox" id="gNoEnd">종료 시간 미정</label>
+      </div>
+      <label class="endOption"><input type="checkbox" id="gRegister">저장 후 내 시간표에 등록하기</label>
+      ${edit ? '<p>기존 개인 일정은 변경되지 않아요.</p>' : ''}`,
+      edit ? '설정 저장' : '공대 만들기',
+      (v) => {
+        let slot = null;
+        if ($('gMode').value === 'fixed') {
+          const start = readClock('gStart');
+          const times = $('gNoEnd').checked ? {start, end:null} : Presets.range(start,readClock('gEnd'));
+          if (!times) return message('시작과 종료 시각을 다르게 선택하세요.');
+          slot = {day:Number($('gDay').value), ...times};
+        }
+        const plan = v.boss ? {boss:v.boss,slot} : null;
+        load(edit ? 'setup' : 'create', {...v,plan}, edit ? '공대 설정을 저장했어요.' : '공대를 만들었어요.', false, $('gRegister').checked);
+      },
       edit ? act('deleteParty', '공대 삭제', 'gDanger') : '',
     );
+    $('gType').value = profile?.characterType || '본캐';
+    $('gMyJob').value = edit ? profile?.job || '' : myJobs().length ? preferredJob() : '';
+    $('gBoss').value = plan?.boss || '';
+    $('gMode').value = fixed ? 'fixed' : 'free';
+    $('gDay').value = fixed?.day ?? S.weekday(Date.now());
+    const times = fixed || Presets.defaultTime(db);
+    setClock('gStart',times.start);
+    setClock('gEnd',times.end ?? Presets.hourAfter(times.start));
+    $('gNoEnd').checked = times.end === null;
+    const update = () => {
+      const show = $('gMode').value === 'fixed';
+      $('gFixed').hidden = !show;
+      $('gBoss').required = show || $('gRegister').checked;
+      $('gEndH').disabled = $('gEndM').disabled = $('gNoEnd').checked;
+    };
+    $('gMode').onchange = $('gNoEnd').onchange = $('gRegister').onchange = update;
+    $('gStartH').onchange = $('gStartM').onchange = () => setClock('gEnd',Presets.hourAfter(readClock('gStart')));
+    if ($('gSavedCharacter')) $('gSavedCharacter').onchange = (ev) => {
+      const c = characters[ev.target.value];
+      $('gType').value = c?.type || '본캐';
+      $('gMyJob').value = c?.job || '';
+      $('gForm').elements.nick.value = c?.nick || '';
+    };
+    update();
+  }
+  function register() {
+    selectPage('personal');
+    openEditor(null, null, mine().job || '', state);
   }
   function profileForm(m) {
     const edit = !!m;
@@ -207,9 +275,8 @@
         `<div class="pair"><label>직업<select id="gJob" name="job"><option value="">미등록</option>${jobOptions()}</select></label>
  ${input('레벨', 'level', m?.level, '예) 180', 'type="number" min="1" max="999"')}</div>
  <div class="pair">${input('보공스공', 'bossAtk', m?.bossAtk, '예) 125,000', 'maxlength="24"')}${input('방무스공', 'ignoreAtk', m?.ignoreAtk, '예) 11.2만', 'maxlength="24"')}</div>` +
-        '<p>공대장과 해당 공대원만 이 정보를 볼 수 있어요.' +
-        (edit ? '' : ' 저장 후 명단에서 전용 코드를 전달하면 기존 정보와 연결됩니다.') +
-        '</p>',
+        input('특이사항 (선택)', 'note', m?.note, '몸캐, 보핑 아란, 한손검 히어로 등', 'maxlength="80"') +
+        '<p>공대장과 본인만 볼 수 있어요.</p>',
       edit ? '저장' : '명단에 추가',
       (v) =>
         load(
@@ -257,6 +324,9 @@
       case 'refresh':
         load('view', {}, '공대 정보를 새로 불러왔어요.');
         break;
+      case 'register':
+        register();
+        break;
       case 'create':
         groupForm(false);
         break;
@@ -303,7 +373,7 @@
             'maxlength="32" required autocomplete="off"',
           ) +
             nickField('', false) +
-            '<p>명단에 미리 등록된 개인 전용 코드라면 닉네임을 비워두세요. 공용 코드로 참여할 때는 닉네임을 입력하세요.</p>',
+            '<p>개인 전용 코드는 닉네임 없이 참여할 수 있어요.</p>',
           '공대 참여',
           (v) => load('join', v, '공대에 참여했어요.'),
         );
@@ -335,7 +405,7 @@
         ask(
           '스펙만 삭제할까요?',
           m.nick +
-            ' 님의 직업, 레벨, 보공스공, 방무스공을 지워요. 닉네임과 계정 연결, 초대 코드는 그대로 유지돼요.',
+            ' 님의 직업, 레벨, 보공스공, 방무스공, 특이사항을 지워요. 닉네임과 계정 연결, 초대 코드는 그대로 유지돼요.',
           '스펙 삭제',
           () => load('clearStats', { member: id }, '스펙을 삭제했어요.'),
           true,
@@ -377,4 +447,5 @@
   }
   setInterval(refresh, 30000);
   document.addEventListener('visibilitychange', refresh);
+  return { post };
 })();

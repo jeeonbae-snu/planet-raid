@@ -159,6 +159,55 @@ const Split = (() => {
       balance,
     };
   }
-  return { defaults, money, fmt, settings, charge, grossFor, calculate };
+  // 화면의 정산 결과에서 공개할 항목만 추려 텍스트와 PNG에 동일하게 사용한다.
+  function statement(model, x, full = false) {
+    const names = { hold: '직접 보유', trade: '직거래', mail: '택배', free: '수수료 없음',
+      net: '실수령액', auction: '경매장', custom: '직접 설정' };
+    const title = full ? '전체 정산표' : '공대원 송금표';
+    const members = x.rows.filter((r) => r.weight > 0n);
+    const equal = members.every((r) => r.weight === members[0].weight);
+    const head = [
+      '분배 ' + members.length + '명 · 수수료 ' + (model.mode === 'shared' ? '공동 부담' : '각자 부담'),
+      '판매 실수령 ' + fmt(x.net) + ' · 비용 ' + fmt(x.cost) + ' · 송금 수수료 및 기본료 ' + fmt(x.transferFee + x.postage),
+      '분배 대상 ' + fmt(x.budget) + ' 메소' +
+        (equal && model.mode === 'individual' ? ' · 1인당 ' + fmt(x.budget / BigInt(members.length)) + ' 메소 (송금 전)' : ''),
+    ];
+    const details = [];
+    model.items.forEach((it, i) => {
+      if (model.items.length === 1 && it.method === 'net' && !it.name?.trim()) return;
+      const sale = x.sales[i];
+      if (sale.price) details.push((it.name?.trim() || '판매 ' + (i + 1)) + ' · ' + names[it.method] +
+        ' ' + fmt(sale.price) + ' · 판매 수수료 ' + fmt(sale.fee));
+    });
+    model.costs.forEach((c, i) => {
+      const payer = x.rows.find((r) => r.id === c.payer);
+      if (x.expenses[i]) details.push((c.label || '비용') + ' ' + c.qty + '개 · ' + fmt(x.expenses[i]) +
+        (full ? ' (' + (payer?.name || '판매금에서 지출') + ')' : ''));
+    });
+    const rows = x.rows.filter((r) => full || r.way !== 'hold').map((r) => {
+      const info = [
+        names[r.way],
+        !equal || !r.weight ? '비율 ' + Number(r.weight) / 100 : '',
+        r.advance ? '선지출 ' + fmt(r.advance) : '',
+        r.postage ? '기본료 ' + fmt(r.postage) : '',
+        r.tax ? '수수료 ' + fmt(r.tax) : '',
+      ].filter(Boolean).join(' · ');
+      return { name: r.name, info, send: r.way === 'hold' ? '—' : fmt(r.send),
+        received: fmt(r.received), profit: fmt(r.profit) };
+    });
+    const footer = full
+      ? ['총 순수익 ' + fmt(x.profit) + ' · 잔액 ' + fmt(x.remainder), '보유자 지갑 차감 합계 ' + fmt(x.payout) + ' 메소']
+      : ['판매금 보유자는 별도 송금이 없어 제외했습니다.'];
+    const context = model.context?.label || '';
+    const text = ['[Planet Raid · ' + title + ']', context, ...head, ...details,
+      ...rows.map(r => r.name + ' [' + r.info + '] ' + (r.send === '—' ? '' : '입력 ' + r.send + ' · ') +
+        '실수령 ' + r.received + ' · 순수익 ' + r.profit), ...footer].filter(Boolean).join('\n');
+    return { title, context, head, details, rows, footer, text };
+  }
+  // 같은 반복 일정도 주마다 별도 정산이며 일반 정산에 덮어쓰지 않는다.
+  function draftKey(event) {
+    return 'planet-raid.split.v1' + (event ? '/' + event.w + '/' + event.id : '');
+  }
+  return { draftKey, statement, defaults, money, fmt, settings, charge, grossFor, calculate };
 })();
 if (typeof module !== 'undefined') module.exports = Split;

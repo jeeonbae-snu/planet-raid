@@ -95,7 +95,7 @@ function enableScheduleDrag(board, readRows, readAxis, edit) {
     const m = d.axis.at(d.y - r.top - d.offset);
     const next = Schedule.move(d.row, index, m);
     const y = d.axis.y(Schedule.mins(next.start));
-    const bottom = d.axis.y(Schedule.mins(next.end));
+    const bottom = d.axis.y(Schedule.visualEnd(next));
     const left = Math.max(rail.right, r.left);
     Object.assign(d.ghost.style, {
       top: r.top + y + 2 + 'px',

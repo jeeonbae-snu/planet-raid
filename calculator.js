@@ -4,7 +4,8 @@ const Calculator = (() => {
     fmt = Split.fmt,
     root = $('splitPage'),
     modal = $('splitModal'),
-    key = 'planet-raid.split.v1';
+    settingsKey = 'planet-raid.split.preferences.v1';
+  let key = Split.draftKey();
   const wayNames = {
     hold: '직접 보유',
     trade: '직거래',
@@ -16,28 +17,43 @@ const Calculator = (() => {
   };
   const item = () => ({ name: '', method: 'net', amount: '', rate: '0' });
   const cost = (label = '가위값') => ({ label, amount: '', qty: '1', payer: 'pool' });
-  const person = (name = '', way = 'trade') => ({ id: crypto.randomUUID(), name, weight: '1', way });
-  function initial(fees = Split.defaults()) {
-    const people = [person('나'), person(), person()];
+  const person = (name = '', way = 'mail') => ({ id: crypto.randomUUID(), name, weight: '1', way });
+  function initial(fees = Split.defaults(), defaultWay = 'mail') {
+    const people = [person('나', defaultWay), person('', defaultWay), person('', defaultWay)];
     return {
       key: crypto.randomUUID(),
       items: [item()],
       costs: [cost()],
       people,
+      defaultWay,
       holder: people[0].id,
       mode: 'individual',
       fees,
     };
+  }
+  function preferences() {
+    try {
+      const pref = JSON.parse(localStorage.getItem(settingsKey) || localStorage.getItem(Split.draftKey()));
+      if (pref?.fees) {
+        Split.settings(pref.fees);
+        return pref;
+      }
+    } catch {}
+    return {};
   }
   function read() {
     try {
       const saved = JSON.parse(localStorage.getItem(key));
       if (saved?.people?.length && saved?.items?.length && saved?.costs && saved.fees && saved.key) {
         Split.settings(saved.fees);
+        const pref = preferences();
+        if (['mail','trade','free'].includes(pref.defaultWay)) saved.defaultWay = pref.defaultWay;
+        else if (!['mail','trade','free'].includes(saved.defaultWay)) saved.defaultWay = 'mail';
         return saved;
       }
     } catch {}
-    return initial();
+    const pref = preferences();
+    return initial(pref.fees, pref.defaultWay);
   }
   let data, answer;
   const rowName = (p, i) => p.name.trim() || '공대원 ' + (i + 1);
@@ -47,7 +63,7 @@ const Calculator = (() => {
     btn(action, icon('close'), 'spDel', 'aria-label="' + h(label) + ' 삭제" title="삭제"');
   const field = (label, ref, value, placeholder = '', kind = 'text', extra = '') =>
     `<input aria-label="${h(label)}" data-ref="${ref}" class="${kind === 'text' ? '' : 'spNum'}" placeholder="${h(placeholder)}" value="${h(value)}" ${kind !== 'text' ? 'inputmode="' + kind + '"' : ''} ${extra}>`;
-  const numeric = (l, r, v) => field(l, r, v, '0', 'numeric', 'data-money maxlength="24"');
+  const numeric = (l, r, v) => field(l, r, v, '0', 'numeric', 'data-money maxlength="36"') + '<small class="spKorean"></small>';
   const dropdown = (label, ref, choices, selected, extra = '') =>
     `<select aria-label="${h(label)}" data-ref="${ref}" ${extra}>${choices.map(([id, name]) => `<option value="${h(id)}" ${id === selected ? 'selected' : ''}>${h(name)}</option>`).join('')}</select>`;
   const peopleOptions = () => data.people.map((p, i) => [p.id, rowName(p, i)]);
@@ -63,11 +79,22 @@ const Calculator = (() => {
       $('spStorage').textContent = '브라우저 저장이 차단되어 정산은 이 창에서만 유지돼요.';
     }
   }
+  function rememberPreferences() {
+    try {
+      localStorage.setItem(settingsKey, JSON.stringify({defaultWay:data.defaultWay,fees:data.fees}));
+    } catch { $('spStorage').textContent = '설정을 브라우저에 저장할 수 없어요.'; }
+  }
   function setError(msg) {
     $('spWarning').textContent = msg;
     $('spWarning').hidden = !msg;
   }
   function draw() {
+    const context = data.context;
+    $('spContext').hidden = !context;
+    $('spContext').innerHTML = context
+      ? '<div><strong>' + h(context.label) + '</strong></div>' +
+        (context.team ? btn('import', '연결 공대 불러오기') : '') + btn('general','일반 정산 열기')
+      : '';
     const participantOptions = peopleOptions();
     $('spItems').innerHTML = data.items
       .map((it, i) => {
@@ -111,10 +138,11 @@ const Calculator = (() => {
      data.mode,
    ),
  )}
- ${pair('송금 방식 일괄 적용', dropdown('송금 방식 일괄 적용', 'allWays', [['', '개별 선택'], ...methods(['trade', 'mail', 'free'])], ''))}
+ ${pair('송금 방식 일괄 적용', dropdown('송금 방식 일괄 적용', 'allWays', [['', '개별 선택'], ...methods(['mail', 'trade', 'free'])], ''))}
  <div class="spStep">${btn('minus', '−', '', 'aria-label="인원 줄이기"' + (data.people.length < 2 ? ' disabled' : ''))}<b>${data.people.length}명</b>${btn('person', '+', '', 'aria-label="인원 늘리기"')}</div>
  </div>
- <p class="spNote">${data.mode === 'shared' ? '먼저 낸 비용을 돌려주고, 수수료를 뺀 순수익이 분배 비율에 맞도록 송금액을 계산합니다.' : '각자의 몫에 먼저 낸 비용을 더한 뒤 본인의 송금 수수료와 택배 기본료를 차감합니다.'} 판매금 보유자는 송금하지 않아요.</p>
+ <div class="spPreference">${pair('기본 송금 방식', dropdown('기본 송금 방식', 'defaultWay', methods(['mail', 'trade', 'free']), data.defaultWay))}<span>새 인원과 다음 정산부터 적용</span></div>
+ ${data.mode === 'shared' ? '<p class="spNote">수수료를 뺀 순수익을 분배 비율에 맞춰요.</p>' : ''}
  <div class="spPolicy">${h('직거래 ' + data.fees.trade + '% · 택배 ' + data.fees.mail + '% · ' + fmt(Split.money(data.fees.threshold)) + ' 메소부터 적용 · 택배 기본료 ' + fmt(Split.money(data.fees.postage)) + ' 메소')} ${btn('fees', '변경', 'spLink')}</div>`;
     $('spMembers').innerHTML =
       `<div class="spRow spCols"><span>닉네임</span><span>비율</span><span>받는 방식</span><span>지출 보전</span><span>입력할 금액</span><span>분배 수수료</span><span>실수령액</span><span>순수익</span></div>` +
@@ -126,7 +154,7 @@ const Calculator = (() => {
           return `<div class="spRow ${held ? 'spHolder' : ''}">
  ${pair('닉네임', field(label + '닉네임', ref + 'name', p.name, '공대원 ' + (i + 1), 'text', 'maxlength="20"'))}
  ${pair('비율', field(label + '비율', ref + 'weight', p.weight, '1', 'decimal', 'maxlength="9"'))}
- ${held ? '<div class="spHeld">직접 보유</div>' : pair('받는 방식', dropdown(label + '받는 방식', ref + 'way', methods(['trade', 'mail', 'free']), p.way))}
+ ${held ? '<div class="spHeld">직접 보유</div>' : pair('받는 방식', dropdown(label + '받는 방식', ref + 'way', methods(['mail', 'trade', 'free']), p.way))}
  <div class="spRowResult" id="spResult${i}"></div>
  ${data.people.length > 1 ? del('dropPerson:' + i, label + '명단') : ''}
  </div>`;
@@ -136,7 +164,15 @@ const Calculator = (() => {
     calculate();
   }
   function formatMoney(el) {
-    if (el.value.trim() && Rewards.amount(el.value) !== null) el.value = fmt(Split.money(el.value));
+    const amount = Rewards.amount(el.value);
+    if (amount !== null) el.value = Rewards.format(amount);
+    moneyHint(el);
+  }
+  function moneyHint(el) {
+    const amount = Rewards.amount(el.value);
+    const hint = el.nextElementSibling;
+    if (hint?.classList.contains('spKorean'))
+      hint.textContent = amount === null ? '' : Rewards.korean(amount) + ' 메소';
   }
   function calculate() {
     answer = null;
@@ -185,11 +221,11 @@ const Calculator = (() => {
         cell('순수익', value(a?.profit), a?.profit < 0n ? 'spNegative' : 'spProfit');
     });
     $('spCheck').innerHTML =
-      `<p>비율은 모두 1이면 균등 분배입니다. 2를 입력한 사람은 1인 사람의 두 배를 받고, 0이면 분배에서 제외됩니다.</p>
- <p>실수령액에는 먼저 낸 비용이 포함됩니다. 순수익은 실수령액에서 그 비용을 뺀 금액입니다.</p>
- ${rem ? '<p class="spRemainder">나누지 못한 ' + fmt(rem) + ' 메소는 보유자 지갑에 남고 순수익에는 포함되지 않아요.</p>' : ''}
+      `<p>비율 1은 기본 몫, 2는 두 배, 0은 분배 제외</p>
+ ${x?.advances ? '<p>순수익 = 실수령액 − 먼저 낸 비용</p>' : ''}
+ ${rem ? '<p class="spRemainder">잔액 ' + fmt(rem) + ' 메소는 보유자 지갑에 남아요.</p>' : ''}
  ${x?.rows.some((r) => r.profit < 0n) ? '<p class="spNegative">비용보다 적게 받는 공대원이 있습니다. 수수료 부담 방식을 확인하세요.</p>' : ''}
- ${valid ? '<p class="spProof">검산 완료 · 총 순수익 ' + fmt(x.profit) + ' + 비용 ' + fmt(x.cost) + ' + 전체 수수료 ' + fmt(x.saleFee + x.transferFee + x.postage) + ' + 잔액 ' + fmt(x.remainder) + ' = ' + fmt(x.gross) + ' 메소</p>' : ''}`;
+ ${valid ? '<details class="spProof"><summary>정산 검산</summary>총 순수익 ' + fmt(x.profit) + ' + 비용 ' + fmt(x.cost) + ' + 전체 수수료 ' + fmt(x.saleFee + x.transferFee + x.postage) + ' + 잔액 ' + fmt(x.remainder) + ' = ' + fmt(x.gross) + ' 메소</details>' : ''}`;
   }
   function update(el) {
     const ref = el.dataset.ref;
@@ -199,11 +235,16 @@ const Calculator = (() => {
       if (el.value) data.people.forEach((p) => (p.way = el.value));
     } else if (prop) data[group][Number(i)][prop] = el.value;
     else data[group] = el.value;
+    if (group === 'defaultWay') rememberPreferences();
     save();
     if (el.tagName === 'SELECT') draw();
     else calculate();
   }
   root.addEventListener('input', (e) => {
+    if (e.target.hasAttribute('data-money')) {
+      Rewards.moneyInput(e.target, e);
+      moneyHint(e.target);
+    }
     if (e.target.tagName === 'INPUT') update(e.target);
   });
   root.addEventListener('change', (e) => {
@@ -240,6 +281,7 @@ const Calculator = (() => {
         send.disabled = false;
       }
     };
+    modal.querySelectorAll('[data-money]').forEach(formatMoney);
     if (!modal.open) modal.showModal();
   }
   function changed() {
@@ -256,10 +298,10 @@ const Calculator = (() => {
   function fees() {
     const f = data.fees;
     const row = (k, title, numericVal = false) =>
-      pair(title, field(title, k, f[k], '0', numericVal ? 'numeric' : 'decimal', 'required maxlength="24"'));
+      pair(title, numericVal ? numeric(title, k, f[k]) : field(title, k, f[k], '0', 'decimal', 'required maxlength="24"'));
     dialog(
       '수수료 설정',
-      `<p>게임 내 수치와 맞는지 확인해 주세요. 입력한 설정은 다음 정산에도 유지됩니다.</p>
+      `
  <div class="pair">${row('trade', '직거래 (%)')}${row('mail', '택배 (%)')}${row('auction', '경매장 (%)')}
  ${pair(
    '수수료 소수점',
@@ -275,7 +317,7 @@ const Calculator = (() => {
  )}</div>
  ${row('threshold', '직거래·택배 수수료 적용 시작액 (메소)', true)}
  ${row('postage', '건당 택배 기본료 (메소)', true)}
- <p>기준액 이상일 때 전체 금액에 요율을 적용해요. 택배 기본료는 공대원에게 송금할 때만 보내는 사람이 추가로 냅니다.</p>`,
+ <p>기준액부터 전체 금액에 요율 적용 · 택배 기본료는 송금 시에만 부과</p>`,
       '설정 저장',
       (form) => {
         const next = Object.fromEntries(
@@ -283,75 +325,151 @@ const Calculator = (() => {
         );
         Split.settings(next);
         data.fees = next;
+        rememberPreferences();
         changed();
       },
     );
   }
 
-  function report() {
-    const x = answer;
-    return [
-      '[Planet Raid · 보스 정산] ' +
-        x.rows.length +
-        '명 · ' +
-        (data.mode === 'shared' ? '수수료 공동 부담' : '수수료 각자 부담'),
-      ...data.items.flatMap((it, i) =>
-        x.sales[i].price
-          ? [
-              `${it.name.trim() || '판매 ' + (i + 1)} · ${wayNames[it.method]} ${fmt(x.sales[i].price)} · 판매 수수료 ${fmt(x.sales[i].fee)}`,
-            ]
-          : [],
-      ),
-      ...data.costs.flatMap((c, i) =>
-        x.expenses[i]
-          ? [
-              `${c.label || '기타 비용'} ${c.qty}개 · ${fmt(x.expenses[i])} (${x.rows.find((r) => r.id === c.payer)?.name || '판매금에서 지출'})`,
-            ]
-          : [],
-      ),
-      `판매 실수령 ${fmt(x.net)} · 비용 ${fmt(x.cost)} · 분배 수수료 ${fmt(x.transferFee + x.postage)}`,
-      `총 순수익 ${fmt(x.profit)} 메소 · 잔액 ${fmt(x.remainder)} 메소`,
-      '',
-      ...x.rows.map(
-        (r) =>
-          `${r.name} [${wayNames[r.way]}] ${r.way === 'hold' ? '' : '입력 ' + fmt(r.send) + ' · '}${r.postage ? '택배 기본료 ' + fmt(r.postage) + ' · ' : ''}수수료 ${fmt(r.tax)} · 실수령 ${fmt(r.received)} · 순수익 ${fmt(r.profit)}`,
-      ),
-      `보유자 지갑 차감 합계 ${fmt(x.payout)} 메소`,
-    ].join('\n');
+  function drawStatement(canvas, sheet) {
+    // 실측 너비를 기준으로 금액과 긴 닉네임까지 한 장에 배치한다.
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw Error('이미지 미지원');
+    const W = 1200;
+    const mint = '#6ae2bc', white = '#f6f7ff', dim = '#bdc6dc';
+    const titleH = sheet.context ? 176 : 132;
+    const tableY = titleH + 186 + sheet.details.length * 36;
+    const footY = tableY + 68 + sheet.rows.length * 102;
+    const H = footY + 48 + sheet.footer.length * 38;
+    const scale = Math.min(1, 15000 / H, Math.sqrt(15000000 / W / H));
+    if (scale < 0.45) throw Error('이미지 한도 초과');
+    canvas.width = Math.ceil(W * scale);
+    canvas.height = Math.ceil(H * scale);
+    ctx.scale(scale, scale);
+    function box(x, y, w, height, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, height);
+    }
+    function label(str, x, y, size, width, color = white, right = false, strong = false) {
+      ctx.font = (strong ? 'bold ' : '') + size + 'px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+      ctx.fillStyle = color;
+      ctx.textAlign = right ? 'right' : 'left';
+      ctx.fillText(str, x, y, width);
+    }
+    box(0, 0, W, H, '#131722');
+    box(0, 0, W, 8, mint);
+    label('PLANET RAID', 48, 55, 24, 330, mint, false, true);
+    label(sheet.title, 48, 109, 42, 560, white, false, true);
+    label(sheet.head[0], W - 48, 105, 27, 560, dim, true);
+    if (sheet.context) label(sheet.context, 48, 151, 27, W - 96);
+    box(32, titleH, W - 64, 134, '#1a3335');
+    label(sheet.head[2], 56, titleH + 53, 33, W - 112, mint, false, true);
+    label(sheet.head[1], 56, titleH + 103, 25, W - 112);
+    sheet.details.forEach((line, i) => label(line, 48, titleH + 174 + i * 36, 23, W - 96, dim));
+    box(32, tableY, W - 64, 60, '#2a3043');
+    const edges = [552, 853, W - 48];
+    label('공대원', 48, tableY + 40, 24, 215, dim);
+    ['입력할 금액', '실수령액', '순수익'].forEach((title, i) => label(title, edges[i], tableY + 40, 24, 260, dim, true));
+    sheet.rows.forEach((r, i) => {
+      const y = tableY + 60 + i * 102;
+      box(32, y, W - 64, 100, i % 2 ? '#191e2c' : '#1e2435');
+      label(r.name, 48, y + 43, 30, 230, white, false, true);
+      [r.send, r.received, r.profit].forEach((value, j) =>
+        label(value, edges[j], y + 43, 28, j === 0 ? 251 : 284, j === 1 ? mint : white, true, true));
+      label(r.info, 48, y + 81, 23, W - 96, dim);
+    });
+    sheet.footer.forEach((line, i) => label(line, 48, footY + 42 + i * 38, 24, W - 96, dim));
   }
   function copy() {
-    const text = report();
-    dialog(
-      '정산 결과 복사',
-      '<p>닉네임과 금액을 확인한 뒤 복사하세요.</p><textarea id="spText" aria-label="정산 결과" readonly></textarea>',
-      '클립보드에 복사',
-      async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          modal.close();
-          notify('정산 결과를 복사했어요.');
-        } catch {
-          $('spText').focus();
-          $('spText').select();
-          throw Error('선택된 내용을 복사하세요.');
-        }
-      },
-    );
-    $('spText').value = text;
+    if (!answer) return;
+    dialog('정산 결과 공유', `
+      <div class="spShareTabs" role="group" aria-label="공유 양식">
+        <button type="button" id="spTransfer">공대원 송금표</button>
+        <button type="button" id="spFull">전체 정산표</button>
+      </div>
+      <p id="spScope"></p>
+      <div class="spPreview"><canvas id="spImage" aria-label="정산 이미지 미리보기"></canvas></div>
+      <details id="spPlain"><summary>텍스트 미리보기</summary><textarea id="spText" aria-label="정산 결과" readonly></textarea></details>
+      <div class="spShareButtons">
+        <button type="button" id="spCopyText">텍스트 복사</button>
+        <button type="button" id="spDownload">이미지 저장</button>
+        <button type="button" class="primary" id="spCopyImage">이미지 복사</button>
+      </div>
+      <p id="spShareStatus" role="status"></p>`);
+    const canvas = $('spImage'), status = $('spShareStatus'), text = $('spText');
+    let current;
+    const preview = (full) => {
+      current = Split.statement(data, answer, full);
+      $('spTransfer').setAttribute('aria-pressed', !full);
+      $('spFull').setAttribute('aria-pressed', full);
+      $('spScope').textContent = full ? '보유자 포함 · ' + current.rows.length + '명' : '보유자 제외 · ' + current.rows.length + '명';
+      text.value = current.text;
+      status.textContent = '';
+      try {
+        drawStatement(canvas, current);
+        canvas.hidden = false;
+      } catch {
+        canvas.hidden = true;
+        $('spPlain').open = true;
+        status.textContent = '이미지를 만들 수 없어요. 텍스트 복사를 이용하세요.';
+      }
+      $('spCopyImage').disabled = $('spDownload').disabled = canvas.hidden;
+    };
+    $('spTransfer').onclick = () => preview(false);
+    $('spFull').onclick = () => preview(true);
+    $('spCopyText').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(text.value);
+        status.textContent = '정산 내용을 복사했어요.';
+      } catch {
+        $('spPlain').open = true;
+        text.focus();
+        text.select();
+        status.textContent = '선택한 텍스트를 직접 복사하세요.';
+      }
+    };
+    const png = () => new Promise((resolve, reject) => canvas.toBlob(
+      blob => blob ? resolve(blob) : reject(Error('PNG 변환 실패')), 'image/png'));
+    $('spCopyImage').onclick = async () => {
+      const sheet = current;
+      try {
+        if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') throw Error();
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]);
+        if (sheet === current) status.textContent = '이미지를 복사했어요.';
+      } catch {
+        status.textContent = '이 브라우저에서는 이미지를 복사할 수 없어요. 이미지 저장을 이용하세요.';
+      }
+    };
+    $('spDownload').onclick = async () => {
+      const sheet = current;
+      try {
+        const link = document.createElement('a');
+        link.download = 'PlanetRaid-' + sheet.title + '-' + S.date(Date.now()) + '.png';
+        link.href = URL.createObjectURL(await png());
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      } catch {
+        status.textContent = '이미지를 저장하지 못했어요. 텍스트 복사를 이용하세요.';
+      }
+    };
+    preview(false);
   }
   function record() {
-    const w = week;
+    const w = data.context?.w ?? week;
     const ref = 'split-' + data.key;
     const existing = db.rewards?.[Rewards.key(w, ref)];
-    const records = S.events(db, w).filter((e) => !db.rewards?.[Rewards.key(w, e.id)]);
+    const linked = data.context?.id;
+    const records = S.events(db, w).filter((e) => e.id === linked || !db.rewards?.[Rewards.key(w, e.id)]);
+    const selected = records.some(e=>e.id===linked) ? linked : ref;
     const targets = [
       [ref, existing ? '기존 분배 수입 수정' : '별도 보상으로 기록'],
-      ...records.map((e) => [e.id, dayText(e.from) + ' ' + e.start + ' ' + e.job + ' ' + e.boss]),
+      ...records.map((e) => [e.id, dayText(e.from) + ' ' + e.start + ' ' + e.job + ' ' + e.boss +
+        (e.party ? ' · ' + e.party.title : '') + (db.rewards?.[Rewards.key(w,e.id)] ? ' · 기존 보상 수정' : '')]),
     ];
     dialog(
       '내 수입 기록',
       `<p>${S.md(w)} – ${S.md(w + 6 * S.day)} · 내 시간표에서 선택한 주</p>
- ${pair('내 닉네임', dropdown('내 닉네임', 'recipient', peopleOptions(), data.holder))}
+ ${pair('내 닉네임', dropdown('내 닉네임', 'recipient', peopleOptions(), data.people.some(p => p.id === data.mine) ? data.mine : data.holder))}
  ${pair(
    '기록할 금액',
    dropdown(
@@ -364,9 +482,9 @@ const Calculator = (() => {
      'profit',
    ),
  )}
- ${pair('기록 대상', dropdown('기록 대상', 'reward', targets, ref))}
+ ${pair('기록 대상', dropdown('기록 대상', 'reward', targets, selected))}
  <div id="spRecordHint"></div>
- <p>다음 화면에서 실제로 받은 금액을 확인한 뒤 저장하세요. 같은 정산을 같은 주에 다시 별도로 기록하면 기존 기록을 수정합니다.</p>`,
+ <p>기존 기록을 선택하면 금액이 갱신돼요.</p>`,
       '보상 기록 열기',
       (form) => {
         const a = pick();
@@ -374,6 +492,7 @@ const Calculator = (() => {
           throw Error('보상은 0 이상 18자리 이하로 기록할 수 있어요.');
         const dest = form.querySelector('[data-ref="reward"]').value;
         modal.close();
+        if (week !== w) { week = w; render(); }
         const manual = dest === ref;
         openReward(manual && !existing ? null : dest);
         if (manual) editingReward.id = ref;
@@ -417,18 +536,21 @@ const Calculator = (() => {
           dropdown(
             '불러올 공대',
             'import',
-            teams.map((t) => [t.id, t.title]),
-            teams[0].id,
+            [['', '공대 선택'], ...teams.map((t) => [t.id, t.title])],
+            data.context?.team ? teams.find(t=>t.id===data.context.team)?.id || '' : teams[0].id,
           ),
         ) +
-          '<p>공대장이 관리하는 명단의 닉네임만 이 브라우저에 복사합니다. 현재 인원과 비율은 교체되고 비용 부담자는 판매금으로 초기화됩니다. 원본 명단은 바뀌지 않아요.</p>',
+          '<p>현재 명단과 비율을 교체하고 비용 부담자를 판매금으로 초기화해요.</p>',
         '명단 교체',
         async (form) => {
-          const a = await api({ action: 'view', team: form.querySelector('select').value });
+          const chosen = form.querySelector('select').value;
+          if (!chosen) throw Error('공대를 선택하세요.');
+          const a = await api({ action: 'view', team: chosen });
           if (!form.isConnected || !modal.open) return;
           if (!a.isLeader) throw Error('전체 명단은 공대장만 불러올 수 있어요.');
-          data.people = a.members.map((m) => person(m.nick));
+          data.people = a.members.map((m) => person(m.nick, data.defaultWay));
           data.holder = data.people[a.members.findIndex((m) => m.id === a.mine)].id;
+          data.mine = data.holder;
           data.costs.forEach((c) => (c.payer = 'pool'));
           changed();
         },
@@ -478,13 +600,20 @@ const Calculator = (() => {
         return modal.close();
       case 'fees':
         return fees();
+      case 'general':
+        key = Split.draftKey();
+        data = read();
+        draw();
+        return;
       case 'reset':
         return ask(
           '정산 초기화',
-          '판매 내역, 비용과 분배 명단을 비웁니다. 수수료 설정과 이미 저장한 보상은 유지돼요.',
+          '판매 내역, 비용과 명단을 비웁니다. 설정과 보상 기록은 유지돼요.',
           '초기화',
           () => {
-            data = initial(data.fees);
+            const context = data.context;
+            data = initial(data.fees, data.defaultWay);
+            if (context) data.context = context;
           },
         );
       case 'item':
@@ -494,7 +623,7 @@ const Calculator = (() => {
         data.costs.push(cost(data.costs.length ? '기타 비용' : '가위값'));
         break;
       case 'person':
-        data.people.push(person());
+        data.people.push(person('', data.defaultWay));
         break;
       case 'minus':
         return dropPerson(data.people.length - 1);
@@ -538,10 +667,26 @@ const Calculator = (() => {
   }
   root.addEventListener('click', action);
   modal.addEventListener('click', action);
+  modal.addEventListener('input', (ev) => {
+    if (ev.target.hasAttribute('data-money')) {
+      Rewards.moneyInput(ev.target, ev);
+      moneyHint(ev.target);
+    }
+  });
   return {
     open() {
       data ??= read();
       draw();
+    },
+    forEvent(e) {
+      key = Split.draftKey(e);
+      data = read();
+      data.context = {
+        id: e.id, w: e.w, team: e.party?.id,
+        label: [S.date(e.w + e.day*S.day), e.start, e.party?.title, e.boss].filter(Boolean).join(' · '),
+      };
+      draw();
+      save();
     },
   };
 })();

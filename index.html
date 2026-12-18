@@ -9,29 +9,29 @@
     <meta name="theme-color" content="#101119" />
     <title>Planet Raid · 메이플 플래닛 보스 시간표</title>
     <link rel="icon" href="planet.svg" />
-    <link rel="stylesheet" href="style.css?v=01ae91d38540" />
-    <link rel="stylesheet" href="party.css?v=01ae91d38540" />
-    <link rel="stylesheet" href="split.css?v=01ae91d38540" />
-    <link rel="stylesheet" href="weapon.css?v=01ae91d38540" />
-    <script src="raids.js?v=01ae91d38540" defer></script>
-    <script src="schedule.js?v=01ae91d38540" defer></script>
-    <script src="art.js?v=01ae91d38540" defer></script>
-    <script src="move.js?v=01ae91d38540" defer></script>
-    <script src="rewards.js?v=01ae91d38540" defer></script>
-    <script src="ledger.js?v=01ae91d38540" defer></script>
-    <script src="access.js?v=01ae91d38540" defer></script>
-    <script src="preset-data.js?v=01ae91d38540" defer></script>
-    <script src="presets.js?v=01ae91d38540" defer></script>
-    <script src="app.js?v=01ae91d38540" defer></script>
-    <script src="split.js?v=01ae91d38540" defer></script>
-    <script src="calculator.js?v=01ae91d38540" defer></script>
-    <script src="skills.js?v=01ae91d38540" defer></script>
-    <script src="ability.js?v=01ae91d38540" defer></script>
-    <script src="potential.js?v=01ae91d38540" defer></script>
-    <script src="dps.js?v=01ae91d38540" defer></script>
-    <script src="weapon.js?v=01ae91d38540" defer></script>
-    <script src="party.js?v=01ae91d38540" defer></script>
-    <script src="backup.js?v=01ae91d38540" defer></script>
+    <link rel="stylesheet" href="style.css?v=6efb66026b81" />
+    <link rel="stylesheet" href="party.css?v=6efb66026b81" />
+    <link rel="stylesheet" href="split.css?v=6efb66026b81" />
+    <link rel="stylesheet" href="weapon.css?v=6efb66026b81" />
+    <script src="raids.js?v=6efb66026b81" defer></script>
+    <script src="schedule.js?v=6efb66026b81" defer></script>
+    <script src="art.js?v=6efb66026b81" defer></script>
+    <script src="move.js?v=6efb66026b81" defer></script>
+    <script src="rewards.js?v=6efb66026b81" defer></script>
+    <script src="ledger.js?v=6efb66026b81" defer></script>
+    <script src="access.js?v=6efb66026b81" defer></script>
+    <script src="preset-data.js?v=6efb66026b81" defer></script>
+    <script src="presets.js?v=6efb66026b81" defer></script>
+    <script src="app.js?v=6efb66026b81" defer></script>
+    <script src="split.js?v=6efb66026b81" defer></script>
+    <script src="calculator.js?v=6efb66026b81" defer></script>
+    <script src="skills.js?v=6efb66026b81" defer></script>
+    <script src="ability.js?v=6efb66026b81" defer></script>
+    <script src="potential.js?v=6efb66026b81" defer></script>
+    <script src="dps.js?v=6efb66026b81" defer></script>
+    <script src="weapon.js?v=6efb66026b81" defer></script>
+    <script src="party.js?v=6efb66026b81" defer></script>
+    <script src="backup.js?v=6efb66026b81" defer></script>
   </head>
   <body>
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -200,6 +200,7 @@
           <button type="button" data-sp="reset">초기화</button>
         </div>
       </div>
+      <div id="spContext" hidden></div>
       <div id="spWarning" hidden role="alert"></div>
       <div class="spLayout">
         <div class="spStack">
@@ -211,7 +212,6 @@
               </button>
             </div>
             <div id="spItems"></div>
-            <p class="spNote">수수료를 뗀 뒤 받은 메소는 ‘실수령액’으로 입력하세요.</p>
           </section>
           <section class="spCard" aria-label="가위값과 기타 비용">
             <div class="spHead">
@@ -221,7 +221,6 @@
               </button>
             </div>
             <div id="spCosts"></div>
-            <p class="spNote">먼저 낸 사람을 고르면 해당 공대원에게 비용을 돌려줍니다.</p>
           </section>
         </div>
         <aside class="spCard spSummary" aria-label="정산 요약">
@@ -233,7 +232,7 @@
           </div>
           <div id="spSummary" aria-live="polite"></div>
           <div class="spButtons">
-            <button data-sp="copy">결과 복사</button>
+            <button data-sp="copy">결과 공유</button>
             <button class="primary" data-sp="reward">내 수입 기록</button>
           </div>
         </aside>
@@ -252,7 +251,7 @@
         <div id="spMembers"></div>
         <div id="spCheck"></div>
       </section>
-      <p class="spNote" id="spStorage">정산 내역은 이 브라우저에만 자동 저장됩니다.</p>
+      <p class="spNote" id="spStorage">이 브라우저에 자동 저장</p>
     </main>
     <dialog id="splitModal" aria-labelledby="splitTitle"></dialog>
     <dialog id="rosterBox" aria-labelledby="rosterTitle">
@@ -364,7 +363,7 @@
         <div id="savedWeeks"></div>
       </section>
       <section id="timePanel" hidden>
-        <p>일정 추가에서 시간대를 저장하세요. 기본 시간대는 다음에 새 일정을 열 때 자동으로 채워집니다.</p>
+        <p>기본 시간대는 새 일정에 자동 적용돼요.</p>
         <div id="savedTimes"></div>
       </section>
       <details id="presetBackup">
@@ -395,6 +394,8 @@
           </button>
         </div>
         <p id="previousTime" hidden></p>
+        <label>공대 선택<select id="scheduleParty"><option value="">직접 등록</option></select></label>
+        <p id="schedulePartyHint" role="status"></p>
         <div class="pair choices">
           <label>직업<select id="job" required></select></label>
           <label>보스<select id="boss" required></select></label>
@@ -418,6 +419,7 @@
             </div>
           </div>
         </div>
+        <label class="endOption"><input type="checkbox" id="noEnd" />종료 시간 미정</label>
         <div class="durationLine">
           <p id="duration" aria-live="polite"></p>
           <button type="button" id="oneHour">1시간으로</button>
@@ -437,6 +439,7 @@
           </select></label
         >
         <p id="conflict" role="status"></p>
+        <button type="button" id="scheduleSplit" hidden>이 일정 분배 계산</button>
         <div class="actions">
           <button class="danger" type="button" id="remove">삭제</button
           ><button class="primary" id="save" type="submit">저장</button>

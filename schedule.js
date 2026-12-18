@@ -22,9 +22,13 @@ const Schedule = (() => {
       b = mins(end);
     return time(b < a ? b + 1440 : b);
   }
+  // 종료 미정은 시작 시점만 갖는다. 화면에서만 카드의 표시 공간을 확보한다.
+  const visualEnd = (e) => e.end === null ? mins(e.start) + 40 : mins(e.end);
+  const minutes = (e) => e.end === null ? 0 : mins(e.end) - mins(e.start);
+  const overlaps = (a, b) => a.from === b.from || (a.from < b.to && b.from < a.to);
   function span(event, w) {
     const base = w + event.day * day;
-    return { from: base + mins(event.start) * minute, to: base + mins(event.end) * minute };
+    return { from: base + mins(event.start) * minute, to: base + mins(event.end ?? event.start) * minute };
   }
   // 특정 주의 변경이나 삭제(null)는 기본 반복 일정에 덮어씁니다.
   function events(db, w) {
@@ -83,13 +87,13 @@ const Schedule = (() => {
       'PRODID:-//Planet Raid//Weekly KO//EN',
     ];
     for (const e of rows) {
-      const title = icsEscape(e.job + ' · ' + e.boss);
+      const title = icsEscape([e.party?.title, e.job, e.boss].filter(Boolean).join(' · '));
       buf.push(
         'BEGIN:VEVENT',
         'UID:' + date(e.w) + '-' + e.id + '@planet-raid.local',
         'DTSTAMP:' + stamp(now),
         'DTSTART:' + stamp(e.from),
-        'DTEND:' + stamp(e.to),
+        ...(e.end === null ? [] : ['DTEND:' + stamp(e.to)]),
         'SUMMARY:' + title,
       );
       if (e.memo) buf.push('DESCRIPTION:' + icsEscape(e.memo));
@@ -109,11 +113,11 @@ const Schedule = (() => {
   // 시간이 비어 있는 구간은 온전한 시간 단위로 접습니다.
   function axis(rows, full = false) {
     const start = full ? 0 : Math.min(...rows.map((e) => Math.floor(mins(e.start) / 60) * 60));
-    const end = Math.max(full ? 1500 : 0, ...rows.map((e) => Math.ceil(mins(e.end) / 30) * 30));
+    const end = Math.max(full ? 1500 : 0, ...rows.map((e) => Math.ceil(visualEnd(e) / 30) * 30));
     const slots = [];
     for (let t = start; t < end; t += 60) {
       const to = Math.min(t + 60, end);
-      const empty = !full && !rows.some((e) => mins(e.start) < to && mins(e.end) > t);
+      const empty = !full && !rows.some((e) => mins(e.start) < to && visualEnd(e) > t);
       const prev = slots.at(-1);
       if (empty && prev?.empty) prev.to = to;
       else slots.push({ t, to, empty });
@@ -143,7 +147,7 @@ const Schedule = (() => {
     const delta = Math.round((rawMinutes - original) / 10) * 10;
     const lastSlot = original >= 1440 ? 1490 : 1430;
     const next = Math.min(lastSlot + (original % 10), Math.max(original % 10, original + delta));
-    return { day: dayIndex, start: time(next), end: time(next + mins(e.end) - original) };
+    return { day: dayIndex, start: time(next), end: e.end === null ? null : time(next + minutes(e)) };
   }
   return {
     minute,
@@ -158,6 +162,9 @@ const Schedule = (() => {
     monday,
     duration,
     endTime,
+    visualEnd,
+    minutes,
+    overlaps,
     span,
     events,
     target,

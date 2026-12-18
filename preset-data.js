@@ -15,8 +15,9 @@ const PresetData = (() => {
       return Number(value.slice(0, 2)) * 60 + Number(value.slice(-2));
     }
     function time(item) {
-      const start = clock(item?.start),
-        end = clock(item?.end);
+      const start = clock(item?.start);
+      if (item?.end === null && start < 1500) return { start: item.start, end: null };
+      const end = clock(item?.end);
       check(start < 1500 && end > start && end - start < 1440);
       return { start: item.start, end: item.end };
     }

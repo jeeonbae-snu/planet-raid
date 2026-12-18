@@ -68,7 +68,7 @@ function moneyPreview() {
     ? '메소는 18자리 이내의 0 이상 정수로 입력하세요.'
     : amount === null
       ? '아이템만 받았다면 0을 입력하세요.'
-      : '받은 금액  ' + Rewards.format(amount) + ' 메소';
+      : '받은 금액  ' + Rewards.korean(amount) + ' 메소';
 }
 function openReward(id = null) {
   const k = Rewards.key(week, id);
@@ -107,8 +107,7 @@ function openReward(id = null) {
       '</small></div>';
   }
   $('rewardHelp').textContent =
-    (linked && !linked.done ? '저장하면 이 일정이 클리어로 표시됩니다. ' : '') +
-    '아이템 메모는 수입에 포함되지 않습니다.';
+    linked && !linked.done ? '저장하면 클리어로 표시돼요.' : '';
   $('meso').value = saved ? Rewards.format(saved.amount) : '';
   $('loot').value = saved?.loot || '';
   moneyPreview();
@@ -133,7 +132,10 @@ function setupLedger() {
     const b = ev.target.closest('[data-entry]');
     if (b) openReward(b.dataset.entry);
   };
-  $('meso').oninput = moneyPreview;
+  $('meso').oninput = (ev) => {
+    Rewards.moneyInput(ev.target, ev);
+    moneyPreview();
+  };
   $('zero').onclick = () => {
     $('meso').value = '0';
     moneyPreview();
