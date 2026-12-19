@@ -202,6 +202,9 @@
 .wpNote {
   margin-top: 10px;
 }
+.wpNote:empty {
+  display: none;
+}
 .wpRule {
   height: 1px;
   background: var(--border);
@@ -1026,21 +1029,18 @@
   font-size: 0.87rem;
 }
 .wpTrace {
-  display: grid;
-  gap: 1px;
-}
-.wpTrace b {
-  color: var(--mint);
-}
-.wpCritical {
-  gap: 4px;
   word-break: keep-all;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.wpCritical summary {
+.wpTrace summary {
   cursor: pointer;
-  color: var(--light);
+}
+.wpTrace[open] summary {
+  margin-bottom: 6px;
+}
+.wpCritical > span {
+  display: block;
 }
 .wpCritical p {
   margin: 6px 0 0;
