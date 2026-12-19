@@ -133,7 +133,8 @@ const Calculator = (() => {
  ${pair('송금 방식 일괄 적용', dropdown('송금 방식 일괄 적용', 'allWays', [['', '개별 선택'], ...methods(['mail', 'trade', 'free'])], ''))}
  <div class="spStep">${btn('minus', '−', '', 'aria-label="인원 줄이기"' + (participants.every(p => p.hidden) ? ' disabled' : ''))}<b>${data.people.length}명</b>${btn('person', '+', '', 'aria-label="인원 늘리기"')}</div>
  </div>
- <div class="spPolicy">${h('각자 부담 · 직거래 ' + data.fees.trade + '% · 택배 ' + data.fees.mail + '% · ' + fmt(Split.money(data.fees.threshold)) + ' 메소부터 적용 · 택배 기본료 ' + fmt(Split.money(data.fees.postage)) + ' 메소')} ${btn('fees', '변경', 'spLink')}</div>`;
+ <div class="spPolicy">비율 1은 한 몫, 2는 두 몫, 0은 분배 제외예요.</div>
+ <div class="spPolicy">송금 수수료는 각자 부담해요. ${btn('fees', '수수료 확인·변경', 'spLink')}</div>`;
     const columns = `<div class="spRow spCols"><span>닉네임</span><span>비율</span><span>받는 방식</span><span>지출 보전</span><span>입력할 금액</span><span>분배 수수료</span><span>실수령액</span><span>순수익</span></div>`;
     const member = (p, i) => {
           const ref = 'people.' + i + '.',
@@ -199,13 +200,16 @@ const Calculator = (() => {
     });
     const value = (n, subtract = false) => (n == null ? '–' : (subtract && n ? '−' : '') + fmt(n));
     const rem = x?.remainder;
-    const shown = (k) => value(x ? recipients.reduce((sum, r) => sum + r[k], 0n) : null);
+    const totals = { send: 0n, received: 0n, tax: 0n, postage: 0n, advance: 0n, profit: 0n };
+    for (const person of recipients) {
+      for (const key in totals) totals[key] += person[key];
+    }
+    const shown = (key) => value(x ? totals[key] : null);
     $('spSummary').innerHTML = `<div class="spTotal"><span>공대원 실수령 합계</span><strong>${shown('received')}</strong></div>
-      ${line('송금 입력액', shown('send'))}
-      ${line('송금 수수료', shown('tax'))}
-      ${line('택배 기본료', shown('postage'))}
-      ${line('선지출 보전', shown('advance'))}
-      ${line('공대원 순수익', shown('profit'), 'spOut')}`;
+      ${line('송금 입력액 합계', shown('send'))}
+      ${totals.tax ? line('송금 수수료', shown('tax')) : ''}
+      ${totals.postage ? line('택배 기본료 (입력액에서 제외)', shown('postage')) : ''}
+      ${totals.advance ? line('먼저 낸 비용', shown('advance')) + line('공대원 순수익', shown('profit'), 'spOut') : ''}`;
     $('spPrivateTotals').innerHTML =
       `<div class="spTotal"><span>분배 후 총 순수익</span><strong>${value(x?.profit)}</strong></div>
  ${line('입력한 판매금', value(x?.gross))}
@@ -214,7 +218,7 @@ const Calculator = (() => {
  ${line('송금 수수료', value(x?.transferFee, true))}
  ${line('택배 기본료', value(x?.postage, true))}
  ${rem ? line('미분배 잔액', fmt(rem), 'spRemainder') : ''}
- ${line('보유자 지갑에서 나갈 금액', value(x?.payout), 'spOut')}`;
+ ${line('실제 송금 비용 합계', value(x?.payout), 'spOut')}`;
     const cell = (label, amount, cls = '', note = '') =>
       `<div class="spCell ${cls}"><span>${label}</span><b>${amount}</b>${note ? '<small>' + note + '</small>' : ''}</div>`;
     data.people.forEach((p, i) => {
@@ -226,17 +230,16 @@ const Calculator = (() => {
           '입력할 금액',
           held ? '–' : value(a?.send),
           'spSend',
-          a?.postage ? '지갑 −' + fmt(a.spent) : '',
+          a?.postage ? '기본료 포함 ' + fmt(a.spent) : '',
         ) +
         cell('분배 수수료', a ? fmt(a.tax + a.postage) : '–', '', a?.postage ? '기본료 포함' : '') +
         cell('실수령액', value(a?.received), 'spReceived') +
         cell('순수익', value(a?.profit), a?.profit < 0n ? 'spNegative' : 'spProfit');
     });
     $('spCheck').innerHTML =
-      `<p>비율 1은 기본 몫, 2는 두 배, 0은 분배 제외</p>
- ${x?.advances ? '<p>순수익 = 실수령액 − 먼저 낸 비용</p>' : ''}
+      `${x?.advances ? '<p>순수익 = 실수령액 − 먼저 낸 비용</p>' : ''}
  ${rem ? '<p class="spRemainder">잔액 ' + fmt(rem) + ' 메소는 보유자 지갑에 남아요.</p>' : ''}
- ${x?.rows.some((r) => r.profit < 0n) ? '<p class="spNegative">비용보다 적게 받는 공대원이 있습니다. 수수료 부담 방식을 확인하세요.</p>' : ''}
+ ${x?.rows.some((r) => r.profit < 0n) ? '<p class="spNegative">먼저 낸 비용보다 적게 받는 공대원이 있어요. 분배 비율과 송금 수수료를 확인하세요.</p>' : ''}
  ${valid ? '<details class="spProof"><summary>정산 검산</summary>총 순수익 ' + fmt(x.profit) + ' + 비용 ' + fmt(x.cost) + ' + 전체 수수료 ' + fmt(x.saleFee + x.transferFee + x.postage) + ' + 잔액 ' + fmt(x.remainder) + ' = ' + fmt(x.gross) + ' 메소</details>' : ''}`;
   }
   function update(el) {
@@ -330,7 +333,7 @@ const Calculator = (() => {
  )}</div>
  ${row('threshold', '직거래·택배 수수료 적용 시작액 (메소)', true)}
  ${row('postage', '건당 택배 기본료 (메소)', true)}
- <p>기준액부터 전체 금액에 요율 적용 · 택배 기본료는 송금 시에만 부과</p>`,
+ <p>기준액 이상이면 전체 금액에 수수료가 붙어요. 택배는 각자 몫에서 기본료를 먼저 빼요.</p>`,
       '설정 저장',
       (form) => {
         const next = Object.fromEntries(
