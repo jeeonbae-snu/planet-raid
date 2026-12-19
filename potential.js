@@ -76,23 +76,22 @@ const Potential = (() => {
   }
   // 1줄은 장비 등급, 2·3줄은 같은 등급 또는 한 단계 아래. 순서만 다른 행의 개수를 합산한다.
   function combinations(t) {
-    const groups = new Map();
-    for (const a of t.first)
-      for (const b of t.rest)
-        for (const c of t.rest) {
-          const lines = [a, b, c];
-          const id = lines
-            .map((o) => o.id)
-            .sort()
-            .join('|');
-          const same = groups.get(id);
-          if (same) {
-            same.ways++;
-            continue;
-          }
-          groups.set(id, { lines, id, ways: 1, high: lines.filter((o) => o.grade === a.grade).length });
+    // rest의 앞부분이 첫 줄 후보다. 정렬된 위치 i ≤ j ≤ k만 만들면 순서만 다른 조합을 다시 방문하지 않는다.
+    const groups = [];
+    const first = t.first.length, pool = t.rest;
+    for (let i = 0; i < first; i++) {
+      for (let j = i; j < pool.length; j++) {
+        for (let k = j; k < pool.length; k++) {
+          const lines = [pool[i], pool[j], pool[k]];
+          const high = k < first ? 3 : j < first ? 2 : 1;
+          // 가능한 첫 줄 수 × 나머지 두 줄의 순서 수. 같은 옵션이 있으면 중복 순열을 뺀다.
+          const ways = i === k ? 1 : i === j || j === k ? high : high * 2;
+          const id = lines.map(o => o.id).sort().join('|');
+          groups.push({ lines, id, ways, high });
         }
-    return [...groups.values()];
+      }
+    }
+    return groups;
   }
   // 주스탯, 부스탯, 무기상수, 기본 무기, 부스터 적용 전 공속 단계, 크확, 크뎀.
   const jobs = {
@@ -574,28 +573,16 @@ const Potential = (() => {
       damage(naked, boss) * (tm.boss - overlap) +
       damage(naked, 0) * (1 - Math.max(tm.power, tm.boss));
   }
-  function calculate(s, defense, lines = [], enabled = true) {
+  // 한 순위표 안에서 장비, 버프, 스킬 연계는 동일하다. 이 값은 계산 요청마다 새로 만든다.
+  function prepareDamage(s, defense, enabled) {
     const [stat, second] = jobs[s.job],
       magic = stat === 'INT';
     const ab = abilities.values(s, stat, second);
-    const b = enabled ? s.buffs : {},
-      e = s.effects,
-      p = {};
-    for (const o of lines) if (o) p[o.key] = (p[o.key] || 0) + o.value;
-    const amount = (k) => p[k] || 0;
+    const b = enabled ? s.buffs : {}, e = s.effects;
     const mw = warrior(s);
-    const statValue = (key, start, pct, flat = 0, addedPct = 0) =>
-      (start / mult(pct) + (mw[key] || 0) + flat + amount(key) + amount('all')) *
-        mult(pct + addedPct + amount(key + 'Pct') + amount('allPct')) +
-      ab[key];
     const added = gearStats(s);
-    const rawMain = statValue(stat, s.main, s.mainPct, s.weaponStat + added.flat, added.pct);
-    const primary = magic ? Math.floor(rawMain + 1e-9) : rawMain;
-    const secondary =
-      (second ? statValue(second, s.sub, s.subPct) : 0) +
-      (s.job === '섀도어' ? statValue('STR', s.third, s.subPct) : 0);
     const type = magic ? 'magic' : 'atk';
-    const gear = gearAttack(s) + (s.weapon - s.ammo) + amount(type) + (magic ? primary : 0);
+    const gearBase = gearAttack(s) + (s.weapon - s.ammo);
     const win = victory[b.victory || 'none'][magic ? 2 : 1];
     const own = classEffect(s, win);
     const flat =
@@ -609,82 +596,102 @@ const Potential = (() => {
       (b.spray ? (magic ? e.sprayMagic : e.sprayAtk) : 0) +
       (b.other ? e.otherAtk : 0);
     const echo = mult(b.echo ? e.echo : 0);
-    const scaledGear = gear * mult(s.powerPct + amount(type + 'Pct'));
-    const naked = ((magic ? Math.floor(scaledGear + 1e-9) : scaledGear) + flat) * echo;
     const tm = timing(s, enabled),
       a = s.periodic;
-    const boosted = naked + a.power * echo;
-    const power = naked + (boosted - naked) * tm.power;
-    const base = (x) =>
-      magic ? ((x * x) / 1000 + x) / 30 + primary / 200 : ((primary * s.factor + secondary) * x) / 100;
     // 길드 스킬은 파티 버프를 끈 비교 기준에도 유지하는 패시브다.
     const set = s.vonLeon === true ? 15 : 0;
-    const ignore = ab.ignore + set + (s.guild.ignore ? 10 : 0) + amount('ignore');
-    const left = Math.max(0, defense - ignore);
     const guildBoss = s.guild.boss ? 5 : 0;
     const periodicBoss = a.boss * tm.boss;
-    const basicBoss = ab.boss + set + guildBoss + amount('boss');
-    const boss = basicBoss + periodicBoss;
-    const total = ab.total + amount('total');
     // 직업 패시브는 저장된 기본 수치에 이미 포함된다. 변신·확정타는 스킬별로 처리한다.
     const sharp = b.sharp === 'full' ? e.fullCrit : b.sharp === 'small' ? e.smallCrit : 0;
     const sharpCd = b.sharp === 'full' ? e.fullCd : b.sharp === 'small' ? e.smallCd : 0;
-    const rawCrit = s.crit + own.crit + ab.crit + amount('crit') + sharp;
-    const crit = Math.min(100, rawCrit);
     const cd = s.cd + own.cd + sharpCd;
     const plan = cycle.plan(s, enabled);
     const snow = snowCharge(s);
     // DPS는 스킬별 반감 계산이 뒤따르므로 차지 자체의 효과만 먼저 적용한다.
     const selfFactor =
       own.multiplier * (s.weaponFactor ?? 1) * (snow ? (s.separateResistance ? snow.raw : snow.net) : 1);
-    const critical = cycle.criticalPlan(s, plan, rawCrit, cd);
-    const coefficient = (critical.perAttack ?? critical.perSec) * selfFactor;
     const extra = ab.bonus * selfFactor * (plan.main.hits * plan.mainRate + plan.sub.hits * plan.subRate);
-    // 마법 스킬의 기본 공격력은 퍼센트가 아니므로 정규화한 계수를 원래 단위로 되돌린다.
-    const damage = (x, y) =>
-      base(x) * mult(basicBoss + total + y) * (1 - left / 100) * coefficient * (magic ? 100 : 1) + extra;
-    const burst = damage(boosted, a.boss),
-      normal = damage(naked, 0);
-    const index = averageDamage(damage, naked, boosted, a.boss, tm);
-    return {
-      power,
-      stages: { naked, boosted, basicBoss, timing: tm },
-      critical,
-      source: {
-        weaponCrit: amount('crit'),
-        abilityCrit: ab.crit,
-        sharp,
-        sharpCd,
-        set,
-        guild: s.guild.ignore ? 10 : 0,
-        ability: ab.ignore,
-        abilityBoss: ab.boss,
-        guildBoss,
-        periodicBoss,
-        weapon: amount('ignore'),
-      },
-      burst,
-      normal,
-      ...(s.weaponComparison
-        ? { perAttack: coefficient }
-        : { perSec: coefficient, delay: plan.delay, speed: plan.speed }),
-      snow,
-      own,
-      selfFactor,
-      extraPerHit: ab.bonus * selfFactor,
-      primary,
-      added,
-      mw,
-      secondary,
-      crit,
-      cd,
-      boss,
-      total,
-      ignore,
-      left,
-      index,
-      excess: Math.max(0, ignore - defense),
+
+    return function evaluateLines(lines, scoreOnly) {
+      const p = {};
+      for (const o of lines) if (o) p[o.key] = (p[o.key] || 0) + o.value;
+      const amount = (k) => p[k] || 0;
+      const statValue = (key, start, pct, flat = 0, addedPct = 0) =>
+        (start / mult(pct) + (mw[key] || 0) + flat + amount(key) + amount('all')) *
+          mult(pct + addedPct + amount(key + 'Pct') + amount('allPct')) +
+        ab[key];
+      const rawMain = statValue(stat, s.main, s.mainPct, s.weaponStat + added.flat, added.pct);
+      const primary = magic ? Math.floor(rawMain + 1e-9) : rawMain;
+      const secondary =
+        (second ? statValue(second, s.sub, s.subPct) : 0) +
+        (s.job === '섀도어' ? statValue('STR', s.third, s.subPct) : 0);
+      const gear = gearBase + amount(type) + (magic ? primary : 0);
+      const scaledGear = gear * mult(s.powerPct + amount(type + 'Pct'));
+      const naked = ((magic ? Math.floor(scaledGear + 1e-9) : scaledGear) + flat) * echo;
+      const boosted = naked + a.power * echo;
+      const power = naked + (boosted - naked) * tm.power;
+      const base = (x) =>
+        magic ? ((x * x) / 1000 + x) / 30 + primary / 200 : ((primary * s.factor + secondary) * x) / 100;
+      const ignore = ab.ignore + set + (s.guild.ignore ? 10 : 0) + amount('ignore');
+      const left = Math.max(0, defense - ignore);
+      const basicBoss = ab.boss + set + guildBoss + amount('boss');
+      const boss = basicBoss + periodicBoss;
+      const total = ab.total + amount('total');
+      const rawCrit = s.crit + own.crit + ab.crit + amount('crit') + sharp;
+      const crit = Math.min(100, rawCrit);
+      const critical = cycle.criticalPlan(s, plan, rawCrit, cd);
+      const coefficient = (critical.perAttack ?? critical.perSec) * selfFactor;
+      // 마법 스킬의 기본 공격력은 퍼센트가 아니므로 정규화한 계수를 원래 단위로 되돌린다.
+      const damage = (x, y) =>
+        base(x) * mult(basicBoss + total + y) * (1 - left / 100) * coefficient * (magic ? 100 : 1) + extra;
+      const index = averageDamage(damage, naked, boosted, a.boss, tm);
+      if (scoreOnly) return index;
+      const burst = damage(boosted, a.boss),
+        normal = damage(naked, 0);
+      return {
+        power,
+        stages: { naked, boosted, basicBoss, timing: tm },
+        critical,
+        source: {
+          weaponCrit: amount('crit'),
+          abilityCrit: ab.crit,
+          sharp,
+          sharpCd,
+          set,
+          guild: s.guild.ignore ? 10 : 0,
+          ability: ab.ignore,
+          abilityBoss: ab.boss,
+          guildBoss,
+          periodicBoss,
+          weapon: amount('ignore'),
+        },
+        burst,
+        normal,
+        ...(s.weaponComparison
+          ? { perAttack: coefficient }
+          : { perSec: coefficient, delay: plan.delay, speed: plan.speed }),
+        snow,
+        own,
+        selfFactor,
+        extraPerHit: ab.bonus * selfFactor,
+        primary,
+        added,
+        mw,
+        secondary,
+        crit,
+        cd,
+        boss,
+        total,
+        ignore,
+        left,
+        index,
+        excess: Math.max(0, ignore - defense),
+      };
     };
+  }
+  function calculate(s, defense, lines = [], enabled = true) {
+    return prepareDamage(s, defense, enabled)(lines, false);
   }
   function toggleSwap(s) {
     if (!s.swap)
@@ -712,10 +719,11 @@ const Potential = (() => {
   }
   const change = (x, y) => 100 * (x.index / y.index - 1);
   function rank(s, def, groups, base) {
+    const evaluate = prepareDamage(s, def, true);
     const sorted = groups
       .map((g) => {
-        const value = calculate(s, def, g.lines);
-        return { ...g, damage: value.index, gain: change(value, base) };
+        const damage = evaluate(g.lines, true);
+        return { ...g, damage, gain: change({ index: damage }, base) };
       })
       .sort((a, b) => b.damage - a.damage);
     // 반올림 전 피해로 순위를 정한다. 부동소수점 연산 오차만 무시하고 동점 인원만큼 다음 순위를 건너뛴다.

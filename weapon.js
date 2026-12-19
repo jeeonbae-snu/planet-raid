@@ -165,7 +165,7 @@ function createCombatPage(root, dps) {
   const isMage = () => P.jobs[s.job][0] === 'INT';
   const baseDef = () => (arms ? BOSSES[boss].arms : BOSSES[boss].defense || 0);
   const defense = () => customDef ?? baseDef();
-  let candidateTable;
+  let candidateTable, groupKey;
   const swapping = () => !dps && !!s.swap?.enabled;
   const tableFor = (k) => (k === 'target' && swapping() ? candidateTable : t);
   const linesFor = (k) => (k === 'target' && swapping() ? s.swap.lines : s[k]);
@@ -889,7 +889,14 @@ function createCombatPage(root, dps) {
     t = P.table(s.level, s.grade);
     candidateTable = swapping() ? P.table(s.swap.level, s.swap.grade) : t;
     if (dps) SkillDPS.syncPotential(s, boss, defense(), t);
-    else groups = P.combinations(candidateTable);
+    else {
+      const candidate = P.candidate(s);
+      const key = candidate.grade + '/' + candidate.level;
+      if (key !== groupKey) {
+        groups = P.combinations(candidateTable);
+        groupKey = key;
+      }
+    }
     let adjusted = false;
     for (const k of ['current', 'target']) {
       const values = linesFor(k);
@@ -1409,7 +1416,9 @@ function createCombatPage(root, dps) {
   }
   function filter() {
     page = 0;
-    filtered = rows.filter((g) => (!gradeCount || g.high === Number(gradeCount)) && P.matches(g.lines, term));
+    const high = Number(gradeCount);
+    filtered = !high && !term ? rows :
+      rows.filter(g => (!high || g.high === high) && (!term || P.matches(g.lines, term)));
     for (const el of root.querySelectorAll('[data-term]'))
       el.setAttribute('aria-pressed', el.dataset.term === term);
     drawRank();
@@ -1726,7 +1735,7 @@ function createCombatPage(root, dps) {
       }
       el.className = 'wp' + (tableFor(el.dataset.line).byId.get(el.value)?.grade || 'N');
       $('wpNotice').textContent = '';
-      refresh();
+      refresh(el.dataset.line === 'target');
       return;
     }
     const k = el.dataset.wp;
