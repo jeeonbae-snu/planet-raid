@@ -81,7 +81,7 @@ const SkillCycle = (() => {
       ['더블 스윙', 170, 2, 420],
     ],
     에반: [
-      ['일루전', 95, 4, 1260, 0, true],
+      ['일루전', 80, 4, 1260, 0, true],
       ['플레임 휠', 100, 2, 1020],
       ['블레이즈', 210, 1, 840],
     ],
@@ -126,7 +126,7 @@ const SkillCycle = (() => {
     );
     return {
       book,
-      skillRevision: 1,
+      skillRevision: 2,
       timingRevision: 1,
       ...(job === '섀도어' ? { darkSight: true, sightMs: 240 } : {}),
       primary: job === '바이퍼' ? 'auto' : ['신궁', '아란', '플레임위자드'].includes(job) ? '1' : '0',
@@ -177,6 +177,15 @@ const SkillCycle = (() => {
         r.secondary = '2';
       }
       r.skillRevision = 1;
+    }
+    if (r.skillRevision === 1) {
+      // 12/10 일루전 패치. 기존 예시와 일치하는 조합만 교체한다.
+      const sk = r.book[0];
+      if (job === '에반' && sk?.skill === 95 && sk.hits === 4 && sk.fixed &&
+          sk.delay === 1260 && !sk.cool && !sk.chargeMs && !sk.recoveryMs) {
+        sk.skill = presets.에반[0][1];
+      }
+      r.skillRevision = 2;
     }
     // 이전의 합산 시간은 예시와 일치하는 경우에만 분해한다. 사용자가 직접 잰 주기는 보존한다.
     const validMs = (n) => Number.isInteger(n) && n >= 0 && n <= 120000;
