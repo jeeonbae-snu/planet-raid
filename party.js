@@ -106,10 +106,10 @@ const RaidTeams = (() => {
   }
   function accessNote() {
     const change = state.signedIn
-      ? act('mode', state.guest ? '계정 공대 보기' : '이 브라우저의 비회원 공대 보기')
+      ? act('mode', state.guest ? '계정 공대 보기' : '비회원 공대 보기')
       : '';
     const tip = state.guest
-      ? '비회원 공대는 이 브라우저에서 다시 열 수 있어요. 사이트 데이터를 지우면 접근 권한을 잃어요.'
+      ? '비회원 공대는 이 브라우저에서만 열려요. 사이트 데이터를 지우면 다시 열 수 없어요.'
       : '로그인한 계정의 공대입니다.';
     return '<div class="gRow gAccess"><span>' + tip + '</span>' + change + '</div>';
   }
@@ -118,7 +118,7 @@ const RaidTeams = (() => {
       <div class="gWelcome">
         <div class="gBossLine">${['핑크빈', '두꺼비', '요괴', '반레온'].map(sprite).join('')}</div>
         <h2>공대원 스펙 관리</h2>
-        <p>공대장은 전체 명단을, 공대원은 본인 스펙만 볼 수 있어요.</p>
+        <p>공대장이 스펙을 관리하고 공대원은 본인 스펙만 확인해요.</p>
         <div class="gButtons">${act('create', icon('add') + '공대 만들기', 'primary')}${act('join', '코드로 참여')}</div>
         ${accessNote()}
       </div>
@@ -377,7 +377,7 @@ const RaidTeams = (() => {
     const code = m ? m.ticket : state.group.code;
     show(
       m ? m.nick + ' 전용 초대' : '공대원 초대',
-      `<p>${m ? '먼저 코드를 사용한 사람에게 이 공대원의 정보가 연결됩니다. 해당 공대원에게만 전달하세요. 한 번 사용하면 만료됩니다.' : '새 공대원에게만 이 코드를 전달하세요. 명단에 미리 등록한 사람은 해당 공대원의 전용 코드를 사용하세요.'}</p>
+      `<p>${m ? '처음 사용한 사람과 스펙이 연결되는 일회용 코드예요. 본인에게만 보내세요.' : '새 공대원에게 보내세요. 명단에 이미 있다면 개인 전용 코드를 보내세요.'}</p>
  <label>${m ? '개인 전용 코드' : '공대 초대 코드'}<input id="gCode" value="${h(code)}" readonly></label><p>공대 탭에서 ‘코드로 참여’에 입력하세요.</p>`,
       null,
       null,

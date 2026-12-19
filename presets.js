@@ -124,8 +124,8 @@ function renderPresets() {
   $('sourceLabel').textContent = S.md(week) + ' – ' + S.md(week + S.day * 6) + ' · 전체 일정 ' + total + '개';
   $('saveWeek').disabled = $('weekName').disabled = !total;
   $('weekInfo').textContent = total
-    ? '모든 직업의 일정과 메모만 저장합니다. 클리어와 보상은 제외됩니다.'
-    : '저장할 일정이 없습니다. 다른 주에서 저장한 프리셋을 불러올 수 있어요.';
+    ? '모든 직업의 일정과 메모를 저장해요. 클리어와 보상은 제외돼요.'
+    : '선택한 주에 일정이 없어요. 저장한 프리셋을 불러올 수 있어요.';
   const active = Presets.defaultTime(db);
   function renderGroup(items, isWeek) {
     if (!items.length)
@@ -207,8 +207,8 @@ function previewWeek(preset) {
     preview,
     note: fresh
       ? (overlap ? '시간이 겹치는 일정 ' + overlap + '개가 있습니다. ' : '') +
-        '기존 일정은 유지하고 선택한 주에만 추가합니다.'
-      : '같은 일정이 모두 등록되어 있습니다.',
+        '기존 일정은 그대로 두고 선택한 주에만 추가해요.'
+      : '모두 등록된 일정이에요.',
     action: fresh ? fresh + '개 추가' : '추가할 일정 없음',
     accept: fresh
       ? () => {

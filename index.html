@@ -9,29 +9,29 @@
     <meta name="theme-color" content="#101119" />
     <title>Planet Raid · 메이플 플래닛 보스 시간표</title>
     <link rel="icon" href="planet.svg" />
-    <link rel="stylesheet" href="style.css?v=b996bbe9edcf" />
-    <link rel="stylesheet" href="party.css?v=b996bbe9edcf" />
-    <link rel="stylesheet" href="split.css?v=b996bbe9edcf" />
-    <link rel="stylesheet" href="weapon.css?v=b996bbe9edcf" />
-    <script src="raids.js?v=b996bbe9edcf" defer></script>
-    <script src="schedule.js?v=b996bbe9edcf" defer></script>
-    <script src="art.js?v=b996bbe9edcf" defer></script>
-    <script src="move.js?v=b996bbe9edcf" defer></script>
-    <script src="rewards.js?v=b996bbe9edcf" defer></script>
-    <script src="ledger.js?v=b996bbe9edcf" defer></script>
-    <script src="access.js?v=b996bbe9edcf" defer></script>
-    <script src="preset-data.js?v=b996bbe9edcf" defer></script>
-    <script src="presets.js?v=b996bbe9edcf" defer></script>
-    <script src="app.js?v=b996bbe9edcf" defer></script>
-    <script src="split.js?v=b996bbe9edcf" defer></script>
-    <script src="calculator.js?v=b996bbe9edcf" defer></script>
-    <script src="skills.js?v=b996bbe9edcf" defer></script>
-    <script src="ability.js?v=b996bbe9edcf" defer></script>
-    <script src="potential.js?v=b996bbe9edcf" defer></script>
-    <script src="dps.js?v=b996bbe9edcf" defer></script>
-    <script src="weapon.js?v=b996bbe9edcf" defer></script>
-    <script src="party.js?v=b996bbe9edcf" defer></script>
-    <script src="backup.js?v=b996bbe9edcf" defer></script>
+    <link rel="stylesheet" href="style.css?v=979998d0d0e3" />
+    <link rel="stylesheet" href="party.css?v=979998d0d0e3" />
+    <link rel="stylesheet" href="split.css?v=979998d0d0e3" />
+    <link rel="stylesheet" href="weapon.css?v=979998d0d0e3" />
+    <script src="raids.js?v=979998d0d0e3" defer></script>
+    <script src="schedule.js?v=979998d0d0e3" defer></script>
+    <script src="art.js?v=979998d0d0e3" defer></script>
+    <script src="move.js?v=979998d0d0e3" defer></script>
+    <script src="rewards.js?v=979998d0d0e3" defer></script>
+    <script src="ledger.js?v=979998d0d0e3" defer></script>
+    <script src="access.js?v=979998d0d0e3" defer></script>
+    <script src="preset-data.js?v=979998d0d0e3" defer></script>
+    <script src="presets.js?v=979998d0d0e3" defer></script>
+    <script src="app.js?v=979998d0d0e3" defer></script>
+    <script src="split.js?v=979998d0d0e3" defer></script>
+    <script src="calculator.js?v=979998d0d0e3" defer></script>
+    <script src="skills.js?v=979998d0d0e3" defer></script>
+    <script src="ability.js?v=979998d0d0e3" defer></script>
+    <script src="potential.js?v=979998d0d0e3" defer></script>
+    <script src="dps.js?v=979998d0d0e3" defer></script>
+    <script src="weapon.js?v=979998d0d0e3" defer></script>
+    <script src="party.js?v=979998d0d0e3" defer></script>
+    <script src="backup.js?v=979998d0d0e3" defer></script>
   </head>
   <body>
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -261,7 +261,7 @@
           <svg><use href="#i-close" /></svg>
         </button>
       </div>
-      <p>자주 하는 직업을 선택하세요. 선택을 해제해도 기존 일정과 보상은 남습니다.</p>
+      <p>직업을 해제해도 기존 일정과 보상은 남아요.</p>
       <div id="rosterPicker"></div>
     </dialog>
     <dialog id="ledgerBox" aria-labelledby="ledgerTitle">
@@ -464,7 +464,7 @@
           <svg><use href="#i-close" /></svg>
         </button>
       </div>
-      <label class="checkrow"><input type="checkbox" id="localAlarm" />페이지가 열려 있을 때 화면 알림</label>
+      <label class="checkrow"><input type="checkbox" id="localAlarm" />이 페이지가 열려 있을 때만 화면 알림 받기</label>
       <label
         >미리 알림<select id="lead">
           <option value="0">시작할 때만</option>
@@ -478,8 +478,7 @@
       <hr />
       <h3>휴대폰 캘린더에 추가</h3>
       <p>
-        아래 파일을 캘린더 앱으로 가져오면 페이지를 닫아도 알림을 받을 수 있어요. 앱에 따라 알림 설정을 다시
-        확인해 주세요.
+        페이지를 닫아도 알림을 받으려면 파일을 캘린더 앱으로 가져온 뒤 알림 설정을 확인하세요.
       </p>
       <label
         >내보낼 일정<select id="weeks">
@@ -492,7 +491,7 @@
       <button class="full" type="button" id="download">
         <svg><use href="#i-download" /></svg>캘린더 파일 받기 (.ics)
       </button>
-      <p class="small">가져온 일정은 이후 시간표 수정 사항과 자동 동기화되지 않습니다.</p>
+      <p class="small">시간표를 수정해도 캘린더 일정은 자동으로 바뀌지 않아요.</p>
     </dialog>
     <div id="toast" hidden role="status">
       <span></span

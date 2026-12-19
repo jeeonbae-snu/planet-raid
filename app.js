@@ -98,7 +98,7 @@ function showPicker(container, fresh = false) {
   container.innerHTML =
     '<div class="welcome">' +
     (fresh
-      ? '<h2>어떤 직업으로 시작할까요?</h2><p>가입 없이 여러 직업을 선택하세요. 시간표는 이 브라우저에 저장돼요. <button type="button" class="startRestore">프리셋 가져오기</button></p>'
+      ? '<h2>내 직업 선택</h2><p>여러 직업을 선택할 수 있어요. 시간표는 이 브라우저에 저장돼요. <button type="button" class="startRestore">프리셋 가져오기</button></p>'
       : '') +
     groups +
     '</div>' +
@@ -184,7 +184,7 @@ function drawHero(now = Date.now()) {
     if (!hasSchedules() && !myJobs().length) {
       $('status').textContent = '메이플 플래닛';
       $('nextName').textContent = '나만의 보스 시간표';
-      $('nextDate').textContent = '플레이하는 직업을 모두 선택하세요.';
+      $('nextDate').textContent = '직업을 고른 뒤 첫 일정을 추가하세요.';
       return;
     }
     $('status').textContent = '다음 레이드';
@@ -608,7 +608,7 @@ function updateForm() {
   const matches = nearby.filter((x) => !(x.id === e.id && x.w === week) && S.overlaps({ from, to }, x));
   if (e.party && duplicateParty(e, e.party.id, nearby)) {
     $('save').disabled = true;
-    $('conflict').textContent = '같은 공대와 보스가 이미 이 시각에 등록돼 있어요. 기존 일정을 수정해 주세요.';
+    $('conflict').textContent = '같은 시각에 이 공대의 보스 일정이 있어요. 기존 일정을 수정하세요.';
     return;
   }
   if (nearby.some(x => x.w === week && x.id !== e.id && x.day === e.day && (e.end === null || x.end === null)))
