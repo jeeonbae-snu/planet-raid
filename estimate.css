@@ -1,0 +1,166 @@
+/* 6개 탭은 휴대폰에서 두 줄로 배치한다. */
+@media (max-width: 1590px) {
+  .navbar h1 span { display:none }
+  .navbar { gap:18px }
+  .mainTabs { gap:10px }
+}
+@media (max-width: 1360px) {
+  .navbar { flex-wrap:wrap; height:auto; gap:0; padding-top:12px }
+  .mainTabs { width:100%; order:3; margin-top:9px; gap:6px }
+  .mainTabs button { flex:1; min-height:44px }
+}
+@media (max-width: 705px) {
+  .mainTabs { grid-template-columns:repeat(6,1fr); gap:4px }
+}
+@media (max-width: 540px) {
+  .mainTabs { grid-template-columns:repeat(3,1fr); gap:0 5px; overflow:visible }
+  .mainTabs button { min-height:39px }
+}
+#estimatePage { max-width:1216px; padding-bottom:60px; --blue:#a6bcff; --negative:#ff97a5 }
+#estimatePage :is(input,select) { min-width:0; max-width:100%; background-color:#12141e }
+#estimatePage input:not([type=checkbox]) { padding:0 10px; width:100%; min-height:40px }
+#estimatePage :is(button,select,input,summary):focus-visible { outline:2px solid var(--mint); outline-offset:2px }
+#estimatePage summary { cursor:pointer; font-weight:600; color:#d9dff2; font-size:.96rem }
+#estimatePage summary::marker { color:var(--muted); font-size:.83rem }
+#estimatePage :is(button,select) { font-size:.94rem }
+#estimatePage .esMuted,.esSources,.esBottom,.esGuide p { font-size:.91rem; color:var(--dim); line-height:1.65 }
+#estimatePage .esRed { color:var(--negative) }
+#estimatePage .esGreen { color:var(--mint) }
+.esFlex,.esButtons,.esTitle h2,.esBoss,.esCard h3,.esPicks,.esJoin { display:flex; align-items:center; gap:10px }
+.esFlex { justify-content:space-between; flex-wrap:wrap }
+.esTitle { margin-bottom:18px }
+.esTitle h2 { font-size:1.4rem }
+#estimatePage .esTitle svg { width:23px; height:23px; color:var(--mint) }
+.esButtons { gap:7px; flex-wrap:wrap }
+.esButtons button { padding:0 12px }
+.esBox { border-radius:17px; border:1px solid var(--border); padding:20px 23px; background:var(--surface) }
+.esFields { display:grid; grid-template-columns:minmax(235px,1.6fr) 1fr 1fr 1fr 1fr; gap:22px; align-items:center }
+.esFields label,.esHP,.esPhase label { display:grid; gap:6px; font-size:.9125rem; color:#bcc2d7; min-width:0 }
+.esBoss .sprite { width:56px; height:56px; filter:drop-shadow(0 5px 3px #0004); flex:none }
+.esBoss>div { display:grid; min-width:0 }
+#estimatePage #esBoss { color:var(--text); font-size:1.19rem; font-weight:750; border:0; padding-left:0; background-color:transparent }
+#estimatePage #esSum { font-size:1.25rem; color:var(--text); background:none; border:none; padding:0; justify-content:start; white-space:normal; text-align:left; word-break:break-all; text-decoration:underline dotted #585e76; text-underline-offset:6px }
+.esUnit { position:relative }
+.esUnit span { position:absolute; right:13px; top:50%; transform:translateY(-50%); color:var(--dim) }
+#estimatePage .esUnit input[type=number] { padding-right:37px; font-size:1.03rem; color:var(--text); font-weight:650 }
+#estimatePage input[type=number]::-webkit-inner-spin-button { appearance:none }
+#esPhases { border-top:1px solid var(--border); padding-top:14px; margin-top:18px }
+#esWarning,.esError { color:#ffd08a; margin-left:9px }
+.esPhaseGrid { display:grid; gap:14px; margin:18px 0 }
+.esPhase { display:grid; grid-template-columns:minmax(134px,1.4fr) repeat(3,minmax(0,1fr)); align-items:end; gap:13px }
+.esPhase b { line-height:40px }
+.esPhase :is(input,select) { color:var(--text); font-size:1rem; width:100%; height:40px }
+.esSources { margin-top:14px }
+.esSources a { color:var(--mint); text-underline-offset:3px }
+#esCards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:16px }
+.esA { --tone:var(--mint); --accent:110,240,193 }
+.esB { --tone:var(--blue); --accent:143,167,255 }
+.esCard { background:linear-gradient(110deg,rgba(var(--accent),.085),transparent 76%),var(--surface); border-color:rgba(var(--accent),.26) }
+.esBadge { background:rgba(var(--accent),.14); color:var(--tone); width:29px; height:29px; display:inline-grid; place-items:center; border-radius:8px; font-weight:800 }
+.esStatus { font-size:.91rem; font-weight:650 }
+.esTime { margin-top:15px; color:var(--tone); font-size:.98rem }
+.esTime strong { font-size:clamp(1.65rem,2.5vw,2.08rem); line-height:1.15; letter-spacing:-.035em }
+.esTrack { background:#33384a; border-radius:5px; height:6px; overflow:hidden; margin:15px 0 }
+.esTrack div { background:var(--tone); height:100%; border-radius:5px; transition:width .22s ease }
+.esTrack .esOverflow { background:var(--negative) }
+.esMetrics { color:var(--dim); font-size:.94rem }
+.esMetrics b { color:var(--text); font-weight:600; margin-left:3px }
+.esError { font-size:1.05rem; margin:28px 0 18px }
+.esCompare { padding:15px 5px; font-size:.96rem }
+.esCompare span,#esBuffSummary { color:var(--dim); font-weight:450; font-size:.92rem }
+#esBuffSummary { margin-left:10px }
+.esBuffs { padding-block:16px }
+.esBuffRow { display:flex; gap:18px; align-items:center; margin:16px 0; flex-wrap:wrap }
+.esBuffRow label,.esCheck,#esDialog .esCheck { display:flex; align-items:center; gap:9px; margin:0; font-size:.94rem }
+#estimatePage .esCheck input { margin:0; accent-color:var(--mint); width:18px; height:18px }
+.esRoster { margin-top:16px }
+.esRoster p { margin:8px 0 15px }
+.esRoster h3 { overflow-wrap:anywhere; font-size:1.16rem }
+.esMember { display:grid; grid-template-columns:minmax(140px,1.2fr) minmax(210px,2fr) 144px minmax(166px,1.7fr) 68px; gap:16px; align-items:center; border-bottom:1px solid var(--border); padding:12px 0 }
+.esTableHead { font-size:.9rem; color:var(--dim); padding-block:8px }
+.esTableHead>span:nth-child(3) { text-align:center }
+.esTableHead label { display:flex; align-items:center; gap:5px; justify-content:end }
+#estimatePage #esStage { max-width:63%; min-height:34px; font-size:.88rem }
+.esName { display:grid; gap:2px; overflow-wrap:anywhere }
+.esName small,.esBottom { color:var(--dim); font-size:.88rem }
+.esStats,.esPicks { display:flex; gap:9px; justify-content:center; align-items:center }
+.esStats { justify-content:start }
+.esStats label { font-size:.875rem; color:var(--dim); min-width:0 }
+.esStats input { max-width:170px; color:var(--text); font-size:1rem; margin-top:3px }
+#estimatePage .esPick { width:64px; color:var(--dim); font-weight:700; gap:4px }
+#estimatePage .esPick[aria-pressed=true] { color:var(--tone); background:rgba(var(--accent),.1); border-color:rgba(var(--accent),.5) }
+.esDps { text-align:right; font-weight:650; overflow-wrap:anywhere }
+.esBottom,.esGuide { margin-top:17px }
+.esGuide { padding:5px }
+.esGuide p { max-width:980px; margin-top:8px }
+.esJoin { gap:22px; margin-top:17px }
+.esBlank { text-align:center; padding:30px 0 }
+#esDialog .actions button { padding-inline:10px }
+@media(max-width:960px) {
+  .esFields { gap:10px; grid-template-columns:minmax(198px,1.6fr) repeat(4,1fr) }
+  .esMember { gap:9px; grid-template-columns:minmax(115px,1fr) minmax(180px,1.8fr) 110px minmax(120px,1.4fr) 60px }
+  .esMember button { padding-inline:6px }
+  .esPicks { gap:5px }
+  .esBox { padding:16px }
+  #estimatePage .esTableHead label { flex-wrap:wrap }
+  .esBoss .sprite { width:41px; height:41px }
+}
+@media(max-width:760px) {
+  .esFields { grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 10px }
+  .esBoss { grid-column:span 2 }
+  .esBoss .sprite { width:48px; height:48px }
+  .esHP { gap:0 }
+  .esMember { grid-template-columns:minmax(0,1fr) 115px 55px; gap:10px }
+  .esStats { grid-area:2/1/3/3 }
+  .esPicks { grid-area:1/2/2/3 }
+  .esEdit { grid-area:1/3 }
+  .esDps { grid-area:2/3; font-size:.95rem }
+  .esMember:has(.esStats span) .esDps { grid-column:2/4 }
+  .esMember:has(.esStats span) .esStats { grid-column:1/2 }
+  .esMember:has(.esStats label) .esDps { grid-area:3/1/4/4 }
+  .esMember:has(.esStats label) .esStats { grid-column:1/4 }
+  .esDps::before { content:'DPS  '; font-weight:400; color:var(--dim); font-size:.86rem }
+  .esTableHead { display:flex; justify-content:end }
+  .esTableHead>span,.esTableHead:has(select[hidden]) { display:none }
+  .esPhase { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+  .esPhase b { grid-column:1/-1; line-height:1.5 }
+  .esPhase select { padding-left:5px; padding-right:22px; background-position:right 3px center }
+  #esCards { gap:8px }
+  .esTime,.esMetrics,.esCard>.esFlex:first-child { align-items:start; flex-direction:column; gap:5px }
+  .esTime { margin-top:10px; font-size:.9rem }
+  .esTime strong { font-size:1.45rem }
+  .esTrack { margin:10px 0 }
+  .esMetrics { font-size:.875rem }
+  .esBuffRow { gap:13px }
+  .esBuffRow select { max-width:114px; padding-left:5px }
+  .esBuffRow label { gap:4px }
+}
+@media(max-width:540px) {
+  .esTitle { gap:15px }
+  .esBox { padding:14px; border-radius:13px }
+  .esCard { padding:13px 11px }
+  .esButtons button { padding-inline:9px }
+  .esButtons { gap:5px }
+  #estimatePage .esTitle button { font-size:.89rem }
+  .esMetrics span:first-child b { display:block; margin-left:0 }
+  .esCard h3 { font-size:1rem; gap:6px }
+  .esTime strong { font-size:clamp(1.1rem,5.6vw,1.5rem) }
+  .esStatus { font-size:.87rem }
+  .esCompare { gap:4px }
+  .esBuffRow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+  .esBuffRow label:not(.esCheck) { flex-direction:column; align-items:stretch }
+  .esCheck { font-size:.88rem }
+  .esBoss { gap:6px }
+  #estimatePage #esBoss { font-size:1.04rem }
+  #estimatePage #esSum { font-size:1.07rem }
+  #esDialog { padding:17px }
+  #esDialog .actions { flex-wrap:wrap }
+}
+.esBreak { margin-bottom:12px; padding-block:16px }
+#esIntervals>div { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:6px; padding:11px 0 2px }
+#esIntervals span { text-align:right; color:var(--tone) }
+@media(max-width:540px) {
+  #esIntervals>div { font-size:.875rem; grid-template-columns:1fr 1fr }
+  #esIntervals b { grid-column:1/-1 }
+  #esIntervals span { text-align:left }
+}

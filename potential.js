@@ -651,7 +651,7 @@ const Potential = (() => {
         normal = damage(naked, 0);
       return {
         power,
-        stages: { naked, boosted, basicBoss, timing: tm },
+        stages: { naked, boosted, basicBoss, timing: tm, perPower: magic ? null : base(1) },
         critical,
         source: {
           weaponCrit: amount('crit'),

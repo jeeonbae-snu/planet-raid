@@ -83,9 +83,10 @@ function createCombatPage(root, dps) {
     loaded = false,
     blocked = false,
     undo = null;
-  function profile(job, data = saved) {
+  function profile(job, data = saved, requireSaved = false) {
     const initial = P.sample(job);
-    if (!data?.[job]) return initial;
+    const fallback = requireSaved ? null : initial;
+    if (!data?.[job]) return fallback;
     try {
       const p = P.restoreEquipment(structuredClone(data[job]));
       SkillCycle.upgrade(job, p.rotation);
@@ -98,11 +99,11 @@ function createCombatPage(root, dps) {
         !['one', 'two'].includes(p.outfit) ||
         !['off', 'full', 'small'].includes(p.buffs.sharp)
       )
-        return initial;
+        return fallback;
       for (const [k, v] of Object.entries(initial)) {
-        if (typeof v === 'number' && (!Number.isFinite(p[k]) || p[k] < 0 || p[k] > 99999)) return initial;
+        if (typeof v === 'number' && (!Number.isFinite(p[k]) || p[k] < 0 || p[k] > 99999)) return fallback;
       }
-      for (const k in initial.effects) if (!Number.isFinite(p.effects[k])) return initial;
+      for (const k in initial.effects) if (!Number.isFinite(p.effects[k])) return fallback;
       if (
         !Array.isArray(p.current) ||
         !Array.isArray(p.target) ||
@@ -127,7 +128,7 @@ function createCombatPage(root, dps) {
         p.level < 1 ||
         p.level > 300
       )
-        return initial;
+        return fallback;
       if (
         !p.periodic ||
         !Number.isFinite(p.periodic.interval) ||
@@ -136,13 +137,13 @@ function createCombatPage(root, dps) {
           (k) => Number.isFinite(p.periodic[k]) && p.periodic[k] >= 0,
         )
       )
-        return initial;
+        return fallback;
       const copy = p;
       copy.guild = { boss: copy.guild?.boss !== false, ignore: copy.guild?.ignore !== false };
       copy.ability = Abilities.normalize(p.ability);
       return copy;
     } catch {
-      return initial;
+      return fallback;
     }
   }
   function save() {
@@ -1743,6 +1744,13 @@ function createCombatPage(root, dps) {
     refresh();
   });
   return {
+    getDps(job) {
+      if (!dps) return null;
+      try {
+        const data = loaded ? saved : JSON.parse(localStorage.getItem(SkillDPS.key))?.saved;
+        return data?.[job] ? profile(job, data, true) : null;
+      } catch { return null; }
+    },
     open() {
       if (loaded) {
         if (!root.firstChild) pageView();
@@ -1773,6 +1781,7 @@ const CombatUI = (() => {
     dps: createCombatPage($('dpsPage'), true),
   };
   return {
+    getDps: job => views.dps.getDps(job),
     open(page) {
       const other = page === 'dps' ? 'weapon' : 'dps';
       $(other + 'Page').replaceChildren();
