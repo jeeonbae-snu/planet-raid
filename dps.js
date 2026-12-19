@@ -526,28 +526,40 @@ const SkillDPS = (() => {
     }
     return base;
   }
-  function report(base, defense, lines, target) {
+  // 결과표와 비교용 단일 수치가 같은 연계 선택 기준을 쓴다.
+  function combatSetup(base, target, includeAlternatives) {
     selectChargeBoss(base, target?.boss);
     prepare(base);
-    const r = base.rotation,
-      count = r.targetCount,
-      optimize = r.optimize === true;
+    const r = base.rotation;
     base = { ...base, rule: resistance(target), separateResistance: true };
-    const variants = alternatives(base);
-    const specs = variants.map((rotation) => modeSpec({ ...base, rotation }, r.achilles));
-    const values = Array.from({ length: 15 }, (_, i) => {
-      const results = specs.map((s) => evaluate(s, defense, lines, true, target, i + 1));
-      const options = results.map(({ parts, a }, index) => ({
-        name: parts.filter((p) => !p.summon).map((p) => p.name).join(' + '),
-        total: a.index,
-        primary: variants[index].primary,
-        secondary: variants[index].secondary,
-        index,
-      }));
-      const best = options.reduce((a, b) => (b.total > a.total * (1 + 1e-12) ? b : a));
-      const active = optimize ? best : options[0];
-      return { ...results[active.index], options, active, best, manual: options[0] };
-    });
+    const variants = includeAlternatives || r.optimize ? alternatives(base) : [r];
+    const specs = variants.map(rotation => modeSpec({ ...base, rotation }, r.achilles));
+    return { base, variants, specs, count: r.targetCount, optimize: r.optimize === true };
+  }
+  function scoreTarget(setup, defense, lines, target, count) {
+    const { specs, variants, optimize } = setup;
+    const results = specs.map(s => evaluate(s, defense, lines, true, target, count));
+    const options = results.map(({ parts, a }, index) => ({
+      name: parts.filter(p => !p.summon).map(p => p.name).join(' + '),
+      total: a.index,
+      primary: variants[index].primary,
+      secondary: variants[index].secondary,
+      index,
+    }));
+    const best = options.reduce((a, b) => (b.total > a.total * (1 + 1e-12) ? b : a));
+    const active = optimize ? best : options[0];
+    return { ...results[active.index], options, active, best, manual: options[0] };
+  }
+  // 메용과 크확 비교는 현재 타깃의 결과만 필요하다.
+  function selectedDamage(spec, defense, lines, target) {
+    const setup = combatSetup(spec, target, false);
+    return scoreTarget(setup, defense, lines, target, setup.count).a;
+  }
+  function report(spec, defense, lines, target) {
+    const setup = combatSetup(spec, target, true);
+    const { base, variants, specs, count, optimize } = setup;
+    const r = base.rotation;
+    const values = Array.from({ length: 15 }, (_, i) => scoreTarget(setup, defense, lines, target, i + 1));
     const selected = values[count - 1],
       k = selected.active.index;
     const s = specs[k];
@@ -612,11 +624,11 @@ const SkillDPS = (() => {
     const line = P.table(spec.level, spec.grade).first.find((o) => o.key === 'crit');
     function gain(value) {
       const next = [...lines, { key: 'crit', value }];
-      const result = dps ? report(spec, defense, next, target).a : P.calculate(spec, defense, next);
+      const result = dps ? selectedDamage(spec, defense, next, target) : P.calculate(spec, defense, next);
       return current.index > 0 ? P.change(result, current) : 0;
     }
     return { one: gain(1), points: line.value, line: gain(line.value) };
   }
-  return { swingOrder, swordCharges, chooseCharge, chargeInfo, selectChargeBoss, weaponSpec, weaponChoices, distributed, key, weaponKey, read, autoPotential, setPotentialMode, syncPotential, report, prepare, elements, resistance, isMage, criticalGain };
+  return { swingOrder, swordCharges, chooseCharge, chargeInfo, selectChargeBoss, weaponSpec, weaponChoices, distributed, key, weaponKey, read, autoPotential, setPotentialMode, syncPotential, report, selectedDamage, prepare, elements, resistance, isMage, criticalGain };
 })();
 if (typeof module !== 'undefined') module.exports = SkillDPS;

@@ -1278,7 +1278,7 @@ function createCombatPage(root, dps) {
         const alt = { ...spec, self: { ...spec.self, mw } };
         const value = dps
           ? fmt(
-              Math.round((mw === s.self.mw ? A : SkillDPS.report(alt, d, a, { boss, phase2, holy }).a).index),
+              Math.round((mw === s.self.mw ? A : SkillDPS.selectedDamage(alt, d, a, { boss, phase2, holy })).index),
             )
           : mwDelta.format(P.change(P.calculate(P.candidate(alt), d, b), P.calculate(alt, d, a))) + '%';
         return (
