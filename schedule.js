@@ -32,15 +32,32 @@ const Schedule = (() => {
   }
   // 특정 주의 변경이나 삭제(null)는 기본 반복 일정에 덮어씁니다.
   function events(db, w) {
-    const changes = db.changes[date(w)] || {};
-    const rows = new Map(db.series.filter((e) => !e.since || e.since <= date(w)).map((e) => [e.id, e]));
+    const key = date(w);
+    const changes = db.changes[key] || {};
+    const rows = new Map(db.series.filter((e) => !e.since || e.since <= key).map((e) => [e.id, e]));
     for (const [id, item] of Object.entries(changes)) {
       if (item) rows.set(id, item);
       else rows.delete(id);
     }
     return [...rows.values()]
-      .map((e) => ({ ...e, ...span(e, w), w, done: !!db.done[date(w) + '/' + e.id] }))
+      .map((e) => ({ ...e, ...span(e, w), w, done: !!db.done[key + '/' + e.id] }))
       .sort((a, b) => a.from - b.from);
+  }
+  // 일요일 자정 이후 일정과 다음 주 월요일 미리 알림도 검사한다.
+  const nearbyEvents = (db, w) => [-week, 0, week].flatMap(delta => events(db, w + delta));
+  const offsets = lead => lead ? [lead, 0] : [0];
+  function dueAlerts(db, lastCheck, now) {
+    // 일정과 알림은 분 단위다. 탭이 잠들었다 깨어나면 현재 분의 알림만 한 번 보낸다.
+    if (!db.alarm || now <= lastCheck || Math.floor(lastCheck / minute) === Math.floor(now / minute)) return [];
+    const leads = offsets(db.lead), due = [];
+    for (const event of nearbyEvents(db, monday(now))) {
+      if (event.done || (event.end !== null && event.to <= now)) continue;
+      for (const lead of leads) {
+        const t = event.from - lead * minute;
+        if (lastCheck < t && t <= now && now - t < minute) due.push({ event, lead });
+      }
+    }
+    return due;
   }
   function target(db, now) {
     const w = monday(now);
@@ -167,6 +184,9 @@ const Schedule = (() => {
     overlaps,
     span,
     events,
+    nearbyEvents,
+    offsets,
+    dueAlerts,
     target,
     calendar,
     axis,

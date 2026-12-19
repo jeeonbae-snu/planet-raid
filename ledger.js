@@ -13,11 +13,10 @@ function renderEarnings() {
       Rewards.format(Rewards.total(records.filter((r) => r.job === filter))) +
       ' 메소'
     : '';
-  if ($('ledgerBox').open) renderLedger();
+  if ($('ledgerBox').open) renderLedger(records);
 }
-function renderLedger() {
+function renderLedger(all = Rewards.records(db, week)) {
   const job = $('jobFilter').value;
-  const all = Rewards.records(db, week);
   const recorded = new Map(all.map((e) => [e.id, e]));
   const current = S.events(db, week);
   const rows = [...all, ...current.filter((e) => !recorded.has(e.id))]

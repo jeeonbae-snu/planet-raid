@@ -604,24 +604,23 @@ function updateForm() {
   $('conflict').textContent = '';
   if (!e) return;
   const { from, to } = S.span(e, week);
-  const matches = [-1, 0, 1]
-    .flatMap((n) => S.events(db, week + n * S.week))
-    .filter((x) => !(x.id === e.id && x.w === week) && S.overlaps({ from, to }, x));
-  if (e.party && duplicateParty(e, e.party.id)) {
+  const nearby = S.nearbyEvents(db, week);
+  const matches = nearby.filter((x) => !(x.id === e.id && x.w === week) && S.overlaps({ from, to }, x));
+  if (e.party && duplicateParty(e, e.party.id, nearby)) {
     $('save').disabled = true;
     $('conflict').textContent = '같은 공대와 보스가 이미 이 시각에 등록돼 있어요. 기존 일정을 수정해 주세요.';
     return;
   }
-  if (S.events(db, week).some(x => x.id !== e.id && x.day === e.day && (e.end === null || x.end === null)))
+  if (nearby.some(x => x.w === week && x.id !== e.id && x.day === e.day && (e.end === null || x.end === null)))
     $('conflict').textContent = '종료 미정 일정은 시작 시각만 비교해요.';
   if (matches.length)
     $('conflict').textContent =
       ($('conflict').textContent ? $('conflict').textContent + ' ' : '') + '시간 겹침 · ' + matches.map((x) => x.job + ' ' + BOSSES[x.boss].short + ' ' + x.start).join(', ');
 }
-function duplicateParty(row, team) {
+function duplicateParty(row, team, nearby = S.nearbyEvents(db, week)) {
   const { from } = S.span(row, week);
-  return [-1, 0, 1].some(n => S.events(db, week + n * S.week).some(x =>
-    !(x.id === row.id && x.w === week) && x.party?.id === team && x.from === from && x.boss === row.boss));
+  return nearby.some(x =>
+    !(x.id === row.id && x.w === week) && x.party?.id === team && x.from === from && x.boss === row.boss);
 }
 $('scheduleToParty').onclick = () => {
   const row = fromForm();
@@ -673,11 +672,8 @@ function exportInfo() {
   $('exportInfo').textContent =
     ($('jobFilter').value || '전체 직업') + ' · ' + S.date(week) + '부터 ' + rows.length + '개 일정';
 }
-function offsets(lead) {
-  return lead ? [lead, 0] : [0];
-}
 function download() {
-  const text = S.calendar(calendarRows(), offsets(Number($('lead').value)));
+  const text = S.calendar(calendarRows(), S.offsets(Number($('lead').value)));
   const href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = href;
@@ -699,27 +695,9 @@ function tick() {
     currentDate = S.date(now);
     render();
   }
-  if (db.alarm) {
-    const messages = [];
-    for (const e of [...S.events(db, w - S.week), ...S.events(db, w), ...S.events(db, w + S.week)]) {
-      if (e.done || (e.end !== null && e.to <= now)) continue;
-      for (const lead of offsets(db.lead)) {
-        const t = e.from - lead * S.minute;
-        if (lastCheck < t && t <= now && now - t < S.minute)
-          messages.push(
-            e.job +
-              ' ' +
-              BOSSES[e.boss].short +
-              ' · ' +
-              (lead ? lead + '분 전' : '시작 시간') +
-              ' (' +
-              e.start +
-              ')',
-          );
-      }
-    }
-    if (messages.length) notify(messages.join(' / '), true);
-  }
+  const messages = S.dueAlerts(db, lastCheck, now).map(({ event: e, lead }) =>
+    e.job + ' ' + BOSSES[e.boss].short + ' · ' + (lead ? lead + '분 전' : '시작 시간') + ' (' + e.start + ')');
+  if (messages.length) notify(messages.join(' / '), true);
   if (nextRaid && (now >= nextRaid.to || (lastCheck < nextRaid.from && nextRaid.from <= now))) drawHero(now);
   else drawClock(now);
   lastCheck = now;
