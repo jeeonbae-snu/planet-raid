@@ -7,11 +7,11 @@ const SkillCycle = (() => {
       ['패닉', 350, 1, 900],
     ],
     팔라딘: [
-      ['블래스트', 340, 2, 810],
+      ['블래스트', 340, 2, 840],
       ['생츄어리', 1400, 1, 1200, 20],
     ],
     다크나이트: [
-      ['드래곤 버스터', 170, 3, 990],
+      ['드래곤 버스터', 170, 3, 1050],
       ['드래곤 쓰레셔', 250, 1, 870],
     ],
     '아크메이지(불·독)': [
@@ -127,7 +127,7 @@ const SkillCycle = (() => {
     return {
       book,
       skillRevision: 2,
-      timingRevision: 1,
+      timingRevision: 2,
       ...(job === '섀도어' ? { darkSight: true, sightMs: 240 } : {}),
       primary: job === '바이퍼' ? 'auto' : ['신궁', '아란', '플레임위자드'].includes(job) ? '1' : '0',
       secondary: ['신궁', '아란'].includes(job) ? '0' : job === '플레임위자드' ? '2' : '1',
@@ -202,6 +202,16 @@ const SkillCycle = (() => {
       }
       r.timingRevision = 1;
     }
+    if (r.timingRevision === 1) {
+      // 기본 동작은 공속 6단계 기준. 직접 수정한 동작이나 선후딜은 유지한다.
+      const prev = job === '다크나이트' ? 990 : job === '팔라딘' ? 810 : null;
+      const sk = r.book[0];
+      if (prev && sk?.delay === prev && !sk.fixed && !sk.chargeMs && !sk.recoveryMs && !sk.cool &&
+          sk.hits === presets[job][0][2] && sk.skill === presets[job][0][1]) {
+        sk.delay = presets[job][0][3];
+      }
+      r.timingRevision = 2;
+    }
     for (const sk of r.book) {
       if (!validMs(sk.chargeMs)) sk.chargeMs = 0;
       if (!validMs(sk.recoveryMs)) sk.recoveryMs = 0;
@@ -271,6 +281,7 @@ const SkillCycle = (() => {
   // 공속 2단계부터 6단계까지. 표의 기준 동작 시간과 입력이 다르면 사용자 입력을 우선한다.
   const bowAndClawTimes = [600, 660, 720, 750, 810], crossbowTimes = [630, 690, 720, 780, 870];
   const motionTimes = {
+    다크나이트: { 0: [810, 870, 930, 990, 1050, 1140, 1200, 1260] },
     신궁: { 1: crossbowTimes, 2: crossbowTimes },
     보우마스터: { 1: bowAndClawTimes },
     나이트로드: { 0: bowAndClawTimes, 1: bowAndClawTimes },
