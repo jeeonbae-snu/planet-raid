@@ -61,9 +61,10 @@ const Split = (() => {
     const gross = sum(sales, (s) => s.price);
     const saleFee = sum(sales, (s) => s.fee);
     const net = gross - saleFee;
-    const rows = model.people.map((p) => ({
+    const labels = participants(model);
+    const rows = model.people.map((p, i) => ({
       id: p.id,
-      name: displayName(model, p),
+      name: labels[i].name,
       weight: hundredths(p.weight, '분배 비율'),
       way: p.id === model.holder ? 'hold' : p.way,
       advance: 0n,
@@ -71,13 +72,14 @@ const Split = (() => {
     if (!rows.length || !rows.some((p) => p.id === model.holder)) throw Error('정산자를 선택하세요.');
     const denom = sum(rows, (r) => r.weight);
     if (denom === 0n) throw Error('한 명 이상에게 분배 비율을 입력하세요.');
+    const byId = new Map(rows.map(row => [row.id, row]));
     const expenses = model.costs.map((c) => {
       const amount = money(c.amount, '비용');
       const qty = money(c.qty, '수량');
       if (amount && (!qty || qty > 9999n)) throw Error('비용 수량은 1~9,999개로 입력하세요.');
       const value = qty * amount;
       if (c.payer !== 'pool') {
-        const row = rows.find((r) => r.id === c.payer);
+        const row = byId.get(c.payer);
         if (!row) throw Error('비용을 먼저 낸 사람을 선택하세요.');
         row.advance += value;
       }
@@ -140,18 +142,25 @@ const Split = (() => {
     if (model.leader == null && model.people[0]?.name?.trim() === '나') return model.people[0].id;
     return model.holder;
   }
-  function privateRow(model, id) {
-    return id === model.holder || id === leaderId(model);
+  function privateRow(model, id, leader = leaderId(model)) {
+    return id === model.holder || id === leader;
+  }
+  // 공유 대상과 번호를 한 번에 정한다. 닉네임을 적은 공대원도 순번에 포함한다.
+  function participants(model) {
+    const leader = leaderId(model);
+    let number = 0;
+    return model.people.map(p => {
+      const hidden = privateRow(model, p.id, leader);
+      const label = hidden ? (p.id === model.holder ? '판매금 보유자' : '공대장') : '공대원 ' + (++number);
+      return { id: p.id, hidden, label, name: p.name.trim() || label };
+    });
   }
   function displayName(model, p) {
-    if (p.name.trim()) return p.name.trim();
-    if (p.id === model.holder) return '판매금 보유자';
-    if (p.id === leaderId(model)) return '공대장';
-    const i = model.people.filter((m) => !privateRow(model, m.id)).findIndex((m) => m.id === p.id);
-    return '공대원 ' + (i + 1);
+    return participants(model).find(row => row.id === p.id)?.name || p.name.trim();
   }
   function recipients(model, x) {
-    return x.rows.filter((r) => !privateRow(model, r.id) && r.way !== 'hold' && r.send > 0n);
+    const leader = leaderId(model);
+    return x.rows.filter(r => !privateRow(model, r.id, leader) && r.way !== 'hold' && r.send > 0n);
   }
   function statement(model, x) {
     const names = { trade: '직거래', mail: '택배', free: '수수료 없음' };
@@ -177,6 +186,6 @@ const Split = (() => {
   function draftKey(event) {
     return 'planet-raid.split.v1' + (event ? '/' + event.w + '/' + event.id : '');
   }
-  return { draftKey, statement, leaderId, privateRow, displayName, recipients, defaults, money, fmt, settings, charge, calculate };
+  return { draftKey, statement, leaderId, privateRow, participants, displayName, recipients, defaults, money, fmt, settings, charge, calculate };
 })();
 if (typeof module !== 'undefined') module.exports = Split;

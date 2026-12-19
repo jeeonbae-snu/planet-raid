@@ -68,7 +68,7 @@ const Calculator = (() => {
   const numeric = (l, r, v) => field(l, r, v, '0', 'numeric', 'data-money maxlength="36"') + '<small class="spKorean"></small>';
   const dropdown = (label, ref, choices, selected, extra = '') =>
     `<select aria-label="${h(label)}" data-ref="${ref}" ${extra}>${choices.map(([id, name]) => `<option value="${h(id)}" ${id === selected ? 'selected' : ''}>${h(name)}</option>`).join('')}</select>`;
-  const peopleOptions = () => data.people.map((p, i) => [p.id, rowName(p, i)]);
+  const peopleOptions = (people = Split.participants(data)) => people.map(p => [p.id, p.name]);
   const pair = (label, content, cls = '') => `<label class="${cls}"><span>${label}</span>${content}</label>`;
   const rateText = (way) =>
     wayNames[way] + (['mail', 'trade', 'auction'].includes(way) ? ' ' + data.fees[way] + '%' : '');
@@ -98,7 +98,8 @@ const Calculator = (() => {
       ? '<div><strong>' + h(context.label) + '</strong></div>' +
         (context.team ? btn('import', '연결 공대 불러오기') : '') + btn('general','일반 정산 열기')
       : '';
-    const participantOptions = peopleOptions();
+    const participants = Split.participants(data);
+    const participantOptions = peopleOptions(participants);
     $('spItems').innerHTML = data.items
       .map((it, i) => {
         const ref = 'items.' + i + '.',
@@ -130,15 +131,13 @@ const Calculator = (() => {
     $('spControls').innerHTML = `<div class="spSettings">
  ${pair('새 인원 기본 송금 방식', dropdown('기본 송금 방식', 'defaultWay', methods(['mail', 'trade', 'free']), data.defaultWay))}
  ${pair('송금 방식 일괄 적용', dropdown('송금 방식 일괄 적용', 'allWays', [['', '개별 선택'], ...methods(['mail', 'trade', 'free'])], ''))}
- <div class="spStep">${btn('minus', '−', '', 'aria-label="인원 줄이기"' + (data.people.every(p => Split.privateRow(data, p.id)) ? ' disabled' : ''))}<b>${data.people.length}명</b>${btn('person', '+', '', 'aria-label="인원 늘리기"')}</div>
+ <div class="spStep">${btn('minus', '−', '', 'aria-label="인원 줄이기"' + (participants.every(p => p.hidden) ? ' disabled' : ''))}<b>${data.people.length}명</b>${btn('person', '+', '', 'aria-label="인원 늘리기"')}</div>
  </div>
  <div class="spPolicy">${h('각자 부담 · 직거래 ' + data.fees.trade + '% · 택배 ' + data.fees.mail + '% · ' + fmt(Split.money(data.fees.threshold)) + ' 메소부터 적용 · 택배 기본료 ' + fmt(Split.money(data.fees.postage)) + ' 메소')} ${btn('fees', '변경', 'spLink')}</div>`;
     const columns = `<div class="spRow spCols"><span>닉네임</span><span>비율</span><span>받는 방식</span><span>지출 보전</span><span>입력할 금액</span><span>분배 수수료</span><span>실수령액</span><span>순수익</span></div>`;
     const member = (p, i) => {
           const ref = 'people.' + i + '.',
-            label = Split.privateRow(data, p.id)
-              ? (p.id === data.holder ? '판매금 보유자 ' : '공대장 ')
-              : '공대원 ' + (data.people.slice(0, i + 1).filter(m => !Split.privateRow(data, m.id)).length) + ' ';
+            label = participants[i].label + ' ';
           const held = data.holder === p.id;
           return `<div class="spRow ${held ? 'spHolder' : ''}">
  ${pair('닉네임', field(label + '닉네임', ref + 'name', p.name, label.trim(), 'text', 'maxlength="20"'))}
@@ -149,7 +148,7 @@ const Calculator = (() => {
  </div>`;
     };
     const visible = [], personal = [];
-    data.people.forEach((p, i) => (Split.privateRow(data, p.id) ? personal : visible).push(member(p, i)));
+    data.people.forEach((p, i) => (participants[i].hidden ? personal : visible).push(member(p, i)));
     $('spMembers').innerHTML = visible.length ? columns + visible.join('') : '<p class="spNote">송금할 공대원을 추가하세요.</p>';
     const fixed = data.people.some(p => p.id === data.mine);
     $('spPersonal').innerHTML = `<details id="spPrivate" ${expanded ? 'open' : ''}>
@@ -250,6 +249,8 @@ const Calculator = (() => {
     else data[group] = el.value;
     if (group === 'defaultWay') rememberPreferences();
     save();
+    // 판매명과 비용명은 계산과 공유 내역에 쓰지 않는다.
+    if ((group === 'items' && prop === 'name') || (group === 'costs' && prop === 'label')) return;
     if (el.tagName === 'SELECT') draw(true);
     else calculate();
   }
@@ -265,11 +266,10 @@ const Calculator = (() => {
     if (el.tagName === 'SELECT') update(el);
     if (el.hasAttribute('data-money')) formatMoney(el);
     if (el.dataset.ref?.match(/^people\.\d+\.name$/)) {
-      const names = peopleOptions();
+      const names = new Map(peopleOptions());
       for (const select of root.querySelectorAll('select[data-ref="holder"],select[data-ref="leader"],select[data-ref$=".payer"]')) {
         for (const opt of select.options) {
-          const item = names.find(([id]) => id === opt.value);
-          if (item) opt.textContent = item[1];
+          if (names.has(opt.value)) opt.textContent = names.get(opt.value);
         }
       }
     }
