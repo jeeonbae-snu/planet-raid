@@ -83,6 +83,13 @@ function createCombatPage(root, dps) {
     loaded = false,
     blocked = false,
     undo = null;
+  const workshop = dps ? null : createWorkshop(root, (patch) => {
+    undo = structuredClone(s);
+    Object.assign(s, patch);
+    resetFilters();
+    pageView();
+    $('wsApplied').hidden = false;
+  });
   function profile(job, data = saved, requireSaved = false) {
     const initial = P.sample(job);
     const fallback = requireSaved ? null : initial;
@@ -808,8 +815,11 @@ function createCombatPage(root, dps) {
     root.innerHTML = `
     <div class="wpHeader"><h2>${dps ? '주력기 DPS 계산기' : '무기 잠재 효율 계산기'}</h2><span id="wpStorage"></span></div>
        <nav id="wpBosses" aria-label="대상 보스"></nav>
+    ${dps ? '' : `<nav id="wsNav" aria-label="무기 잠재 메뉴"></nav>
+      <div id="wsPanel" hidden></div><div id="wpComparison">
+      <div id="wsApplied" class="wpRow" role="status" hidden>현재 설정에 반영했어요.<button type="button" data-ws-undo>반영 취소</button></div>`}
     ${layout}
-    ${calculationGuide(magic)}`;
+    ${calculationGuide(magic)}${dps ? '' : '</div>'}`;
     for (const el of root.querySelectorAll('select[data-wp]')) el.value = get(s, el.dataset.wp);
     gearFields();
     if (dps) drawSkills();
@@ -1135,7 +1145,7 @@ function createCombatPage(root, dps) {
         fmt(parts + bless) +
         ' · ' +
         (isMage() ? '마력%는 INT와 장비에 적용' : '공%는 착용 장비에만 적용');
-    const bad = [...root.querySelectorAll('input[type=number]')].find((x) => !x.validity.valid);
+    const bad = [...root.querySelectorAll('input[type=number]:not([data-num])')].find((x) => !x.validity.valid);
     $('wpError').hidden = !bad && !invalidAmmo && !invalidGear;
     $('wpError').textContent = invalidGear
       ? '무기 제외 합계에 정여축 수치를 포함해 주세요.'
@@ -1152,7 +1162,10 @@ function createCombatPage(root, dps) {
           : '';
     for (const id of dps ? ['wpSummary'] : ['wpSummary', 'wpRank', 'wpPager', 'wpCounts', 'wpCount'])
       $(id).hidden = !!bad || invalidAmmo || invalidGear;
-    if (bad || invalidAmmo || invalidGear) return;
+    if (bad || invalidAmmo || invalidGear) {
+      workshop?.update({ s });
+      return;
+    }
     const magic = isMage(),
       a = lineList('current'),
       b = lineList('target'),
@@ -1169,6 +1182,7 @@ function createCombatPage(root, dps) {
     }
     const report = dps ? SkillDPS.report(s, d, a, { boss, phase2, holy }) : null;
     const A = report?.a ?? P.calculate(spec, d, a);
+    workshop?.update({ s, spec, defense: d, boss });
     const impact = SkillDPS.criticalGain(spec, d, a, { boss, phase2, holy }, A, dps);
     const critPanel = criticalView(spec, A, impact, report?.parts);
     const other = P.candidate(spec);
@@ -1445,7 +1459,7 @@ function createCombatPage(root, dps) {
 
     for (const b of root.querySelectorAll('[data-sharp]'))
       b.setAttribute('aria-pressed', b.dataset.sharp === s.buffs.sharp);
-    for (const c of root.querySelectorAll('input[type=checkbox]')) c.checked = get(s, c.dataset.wp);
+    for (const c of root.querySelectorAll('input[type=checkbox][data-wp]')) c.checked = get(s, c.dataset.wp);
     for (const k of dps ? ['wind', 'rage'] : ['rage']) {
       const el = root.querySelector('[data-wp="buffs.' + k + '"]');
       el.disabled = isMage();
@@ -1453,6 +1467,7 @@ function createCombatPage(root, dps) {
     }
   }
   function edit() {
+    if (workshop) $('wsApplied').hidden = true;
     undo = null;
     $('wpReset').textContent = '직업 예시 불러오기';
   }
@@ -1460,6 +1475,7 @@ function createCombatPage(root, dps) {
     const el = ev.target.closest('button');
     if (!el) return;
     const c = el.dataset;
+    if (c.mode || c.do) return workshop.click(el);
     if (c.phase) {
       if (c.phase === 'holy') holy = !holy;
       else phase2 = c.phase === 'two';
@@ -1519,7 +1535,7 @@ function createCombatPage(root, dps) {
       pageView();
       return;
     }
-    if (el.id === 'wpReset') {
+    if (el.id === 'wpReset' || c.wsUndo !== undefined) {
       if (undo) {
         s = undo;
         undo = null;
@@ -1642,6 +1658,7 @@ function createCombatPage(root, dps) {
   });
   root.addEventListener('input', (ev) => {
     const el = ev.target;
+    if (el.dataset.num) return workshop.input(el);
     if (el.id === 'wpSearch') {
       term = el.value;
       filter();
@@ -1669,6 +1686,7 @@ function createCombatPage(root, dps) {
   });
   root.addEventListener('change', (ev) => {
     const el = ev.target;
+    if (el.dataset.tick || el.dataset.choose) return workshop.input(el);
     if (el.id === 'wpGradeCount') {
       gradeCount = el.value;
       filter();
@@ -1754,6 +1772,7 @@ function createCombatPage(root, dps) {
     open() {
       if (loaded) {
         if (!root.firstChild) pageView();
+        workshop?.syncAddress();
         return;
       }
       loaded = true;
@@ -1771,6 +1790,7 @@ function createCombatPage(root, dps) {
       } catch {}
       s = profile(job);
       pageView();
+      workshop?.syncAddress();
     },
   };
 }

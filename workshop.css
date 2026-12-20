@@ -1,0 +1,293 @@
+#wsNav,
+.wsHead,
+.wsActions,
+.wsChecks,
+.wsSlots,
+.wsDelta,
+.wsLine,
+.wsMetrics,
+.wsStats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#wsNav {
+  margin: 0 0 18px;
+  border-bottom: 1px solid var(--border);
+  gap: 18px;
+}
+#weaponPage #wsNav button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dim);
+  padding: 4px 8px 12px;
+  font-size: 1rem;
+  border-bottom: 3px solid transparent;
+}
+#weaponPage #wsNav button:is([aria-pressed='true'], :hover) {
+  color: var(--mint);
+  border-bottom-color: var(--mint);
+}
+.wsHead {
+  margin: 0 0 14px;
+  flex-wrap: wrap;
+  color: var(--light);
+  font-size: 0.94rem;
+}
+#weaponPage .wsHead select {
+  width: auto;
+  max-width: 55%;
+}
+.wsHead .wsLink {
+  margin-left: auto;
+}
+.wsGrid {
+  display: grid;
+  grid-template-columns: minmax(350px, 0.85fr) minmax(0, 1.2fr);
+  gap: 16px;
+  align-items: start;
+}
+.wsGrid .wpRow {
+  flex-wrap: wrap;
+}
+.wsForm,
+.wsTwo,
+.wsRecent,
+.wsLines,
+#wsResult {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wsForm,
+#wsResult {
+  margin-top: 17px;
+}
+.wsTwo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wsForm label {
+  min-width: 0;
+}
+.wsChecks,
+.wsSlots,
+.wsMetrics {
+  flex-wrap: wrap;
+}
+#weaponPage .wsCheck {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  white-space: nowrap;
+  gap: 4px;
+}
+.wsCheck input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--mint);
+  margin: 0;
+}
+.wsCheck:has(:disabled) {
+  opacity: 0.6;
+}
+.wsLines {
+  gap: 6px;
+}
+.wsLine {
+  background: var(--bg);
+  border-radius: 9px;
+  min-height: 48px;
+  padding: 9px 13px;
+  color: var(--grade);
+  font-size: 0.97rem;
+  overflow-wrap: anywhere;
+}
+.wsLine.wpL {
+  --grade: var(--mint);
+}
+.wsLine small {
+  min-width: 4.1em;
+  opacity: 0.84;
+  font-weight: 600;
+}
+.wsLine .wsCheck {
+  margin-left: auto;
+}
+.wsLine b {
+  font-weight: 600;
+}
+.wsCost,
+.wsEmpty {
+  background: var(--head);
+  color: var(--light);
+  padding: 12px;
+  border-radius: 10px;
+  line-height: 1.6;
+  font-size: 0.9rem;
+}
+.wsCost b,
+.wsHit,
+#wsApplied,
+.wsFoot a {
+  color: var(--mint);
+}
+.wsEmpty {
+  display: grid;
+  gap: 15px;
+  padding: 22px;
+  margin-top: 5px;
+}
+.wsActions button {
+  flex: 1;
+  padding: 0 5px !important;
+  min-height: 43px !important;
+}
+.wsActions {
+  gap: 6px;
+}
+#weaponPage #wsPanel :is(.wsPrimary, .wsApply) {
+  background: var(--mint);
+  color: #0b3026;
+  border-color: transparent;
+  font-weight: 750;
+  min-height: 42px;
+}
+#wsWarn:empty {
+  display: none;
+}
+#wsWarn {
+  color: #ff98ad;
+}
+.wsMetrics,
+.wsStats {
+  padding: 14px 0;
+  border-block: 1px solid var(--border);
+}
+.wsMetrics div,
+.wsStats div {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 75px;
+  overflow-wrap: anywhere;
+}
+.wsMetrics span,
+.wsStats span,
+.wsRecent small {
+  font-size: 0.84rem;
+  color: var(--dim);
+}
+.wsDelta {
+  justify-content: space-between;
+  color: var(--light);
+  margin-top: 5px;
+}
+.wsDelta strong {
+  font-size: 1.65rem;
+  letter-spacing: -0.045em;
+}
+.wsStats b {
+  font-size: 1.12rem;
+}
+.wsSlots {
+  gap: 6px;
+}
+.wsSlots span {
+  min-width: 40px;
+  text-align: center;
+  border-radius: 8px;
+  background: var(--head);
+  color: var(--dim);
+  font-size: 0.94rem;
+  padding: 8px;
+}
+.wsSlots .wsWin {
+  color: var(--mint);
+  background: #1c3533;
+}
+.wsSlots .wsLoss {
+  color: #ff95ac;
+  background: #382531;
+}
+#wsPanel h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.wsRecent {
+  gap: 6px;
+  margin-top: 8px;
+}
+.wsRecent h4 {
+  margin-bottom: 5px !important;
+}
+#weaponPage .wsRecent > :is(button, div) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 9px 12px;
+  font-size: 0.87rem;
+  text-align: left;
+  white-space: normal;
+}
+.wsRecent button span:nth-child(2) {
+  flex: 1;
+  color: var(--light);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.wsRecent strong {
+  white-space: nowrap;
+}
+.wsFoot {
+  margin-top: 16px;
+}
+#wsApplied {
+  margin-bottom: 15px;
+}
+@media (max-width: 860px) {
+  .wsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wsForm {
+    gap: 10px;
+  }
+  .wsHead span {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 560px) {
+  #wsNav {
+    gap: 0;
+    justify-content: space-between;
+  }
+  #weaponPage #wsNav button {
+    padding: 3px 3px 10px;
+    font-size: 0.9rem;
+  }
+  .wsGrid .wpBox {
+    padding: 14px;
+  }
+  .wsLine {
+    gap: 5px;
+    font-size: 0.9rem;
+    padding: 8px;
+  }
+  .wsLine small {
+    min-width: 3.8em;
+  }
+  .wsMetrics div {
+    flex-basis: 38%;
+  }
+  #weaponPage .wsRecent button {
+    flex-wrap: wrap;
+  }
+  .wsRecent button span:nth-child(2) {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
