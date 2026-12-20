@@ -9,11 +9,13 @@ const Workshop = (() => {
   const empty = (g) => [g, ...Array(2).fill(A.following[g][0])].map((grade) => ({ id: '', value: 0, grade }));
   function start(mode, s, grade) {
     const x = { count: 0, meso: 0, price: 0, honor: 0, circles: 0, goal: '', records: [], pick: null };
-    if (mode === 'scroll') return { ...scroll.start(s), target: s.weapon };
-    if (mode === 'cube') return { ...x, level: s.level, grade: grade || s.grade, suspicious: false };
+    if (mode === 'scroll') return { ...scroll.start(s), target: s.weapon, prices: {} };
+    if (mode === 'cube')
+      return { ...x, level: s.level, grade: grade || s.grade, suspicious: false, prices: {}, unpriced: 0 };
     const has = s.ability.some((o) => o.id);
     const g = grade || (has ? s.ability[0].grade : 'R');
     const lines = has && g === s.ability[0].grade ? A.normalize(s.ability) : empty(g);
+    for (let i = 1; i < 3; i++) if (!A.following[g].includes(lines[i].grade)) lines[i] = empty(g)[i];
     return {
       ...x,
       grade: g,
@@ -23,10 +25,69 @@ const Workshop = (() => {
       circle: false,
     };
   }
+  function parsePrice(text) {
+    const input = text.trim();
+    if (!/^(?:\d*|\d{1,3}(?:,\d{3})+)$/.test(input)) return null;
+    const amount = Number(input.replaceAll(',', ''));
+    return amount <= 10000000000 ? amount : null;
+  }
+  function priceEdit(text, caret, { inputType = '', data } = {}) {
+    // 한 자리 입력·삭제 도중에는 기존 천 단위 구분자의 위치가 어긋날 수 있다.
+    const editing = inputType.startsWith('delete') || (inputType === 'insertText' && /^\d$/.test(data));
+    const input = editing ? text.replaceAll(',', '') : text;
+    const value = parsePrice(input);
+    if (value === null) return null;
+    let remaining = text.slice(caret).replace(/\D/g, '').length;
+    const formatted = input ? value.toLocaleString('ko-KR') : '';
+    let pos = formatted.length;
+    while (pos > 0 && remaining > 0) if (formatted[--pos] !== ',') remaining--;
+    // 쉼표 자체를 지웠을 때 다시 같은 위치에 커서가 갇히지 않도록 한다.
+    if (inputType !== 'deleteContentForward' && formatted[pos - 1] === ',') pos--;
+    return { value, formatted, pos };
+  }
+  const product = (x) =>
+    x.history ? (x.custom ? 'custom' : String(x.chance)) : x.suspicious ? 'odd' : 'miracle';
+  function switchItem(x, key, job) {
+    const prev = product(x);
+    if (key === prev) return;
+    if (x.history) {
+      if (key !== 'custom') Object.assign(x, scroll.preset(job, Number(key)));
+      x.custom = key === 'custom';
+    } else {
+      if (!['miracle', 'odd'].includes(key) || (key === 'odd' && x.level < 85))
+        throw RangeError('큐브 종류 오류');
+      x.suspicious = key === 'odd';
+    }
+    x.prices[prev] = x.price;
+    x.price = x.prices[key] ?? 0;
+  }
+  // 현재 등급에서 승급할 수 있는 등급까지 포함한다. 잠근 줄은 새 목표에서 제외한다.
+  function supportsGoal(x, key) {
+    if (!key) return true;
+    if (x.ability) {
+      if (key === 'up') return !x.fixed && !x.circle && x.grade !== 'L';
+      if (!Object.hasOwn(A.map, key) || x.ability.some((o, i) => x.locks[i] && o.id === key)) return false;
+      if (!x.fixed && !x.circle) return true;
+      return x.locks.some(
+        (locked, i) =>
+          !locked && (i ? A.following[x.grade] : [x.grade]).some((g) => A.map[key].values[g].length),
+      );
+    }
+    if (key === 'up') return x.grade !== 'U';
+    const grades = ['U', 'E', 'R'].slice(0, ['U', 'E', 'R'].indexOf(x.grade) + 1);
+    return grades.some((g) =>
+      P.table(x.level, g).rest.some((o) =>
+        key === 'two' ? ['boss', 'ignore'].includes(o.key) : o.key === key,
+      ),
+    );
+  }
   function run(x, n, rng = Math.random) {
+    if (!Number.isInteger(n) || n < 1 || n > 1000 || !supportsGoal(x, x.goal))
+      throw RangeError('횟수와 목표를 확인하세요.');
     const { ability: lines } = x;
     const roll = lines ? null : cube.create(x.level, x.suspicious);
     x.stopped = false;
+    x.unavailable = false;
     for (let i = 0; i < n; i++) {
       const before = x.grade;
       let rec;
@@ -41,7 +102,8 @@ const Workshop = (() => {
         const r = roll(x.grade, rng);
         x.grade = r.grade;
         x.meso += x.price;
-        rec = { patch: { grade: r.grade, current: r.current }, rows: r.rows };
+        if (!x.price) x.unpriced++;
+        rec = { patch: { grade: r.grade, current: r.current }, rows: r.rows, price: x.price, item: product(x) };
       }
       rec.no = ++x.count;
       x.records.push(rec);
@@ -56,11 +118,16 @@ const Workshop = (() => {
         x.stopped = true;
         break;
       }
+      if (before !== x.grade && !supportsGoal(x, x.goal)) {
+        x.unavailable = true;
+        break;
+      }
     }
     x.records = x.records.slice(-1000);
   }
   function compare(spec, defense) {
     const byGrade = {};
+    const scores = new WeakMap();
     const score = (patch) => {
       const s = { ...spec, ...patch };
       const t = (byGrade[s.grade] ??= P.table(s.level, s.grade));
@@ -71,8 +138,16 @@ const Workshop = (() => {
       );
     };
     const base = score({});
-    return (patch) => (base.index > 0 ? P.change(score(patch), base) : null);
+    // 기준 피해가 0이어도 실제 피해량 기준의 순위는 유효하다.
+    const result = (patch) => {
+      if (!scores.has(patch)) scores.set(patch, score(patch).index);
+      return scores.get(patch);
+    };
+    const gain = (patch) => (base.index > 0 ? P.change({ index: result(patch) }, base) : null);
+    gain.best = (records) =>
+      records.reduce((best, r) => (!best || result(r.patch) >= result(best.patch) ? r : best), null);
+    return gain;
   }
-  return { start, run, compare };
+  return { start, run, compare, supportsGoal, parsePrice, priceEdit, switchItem };
 })();
 if (typeof module !== 'undefined') module.exports = Workshop;

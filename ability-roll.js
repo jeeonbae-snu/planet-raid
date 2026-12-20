@@ -73,13 +73,15 @@ const AbilitySim = (() => {
     if (!cost) throw RangeError('유니크부터 고정할 수 있어요.');
     return { honor: cost[0] - (circle ? 10000 : 0), meso: cost[1], circles: Number(circle) };
   }
+  // 공식 확률표의 소수 다섯 자리를 정수 가중치로 보존한다.
+  const units = (o) => Math.round(o.weight * 100000);
   function line(grade, used, rng) {
     const pool = pools[grade];
     let sum = 0;
-    for (const o of pool) if (!used.has(o.id)) sum += o.weight;
+    for (const o of pool) if (!used.has(o.id)) sum += units(o);
     let r = rng() * sum;
     for (const o of pool) {
-      if (used.has(o.id) || (r -= o.weight) >= 0) continue;
+      if (used.has(o.id) || (r -= units(o)) >= 0) continue;
       const v = rng() * 100;
       let total = 0;
       const idx = o.weights.findIndex((w) => (total += w) > v);

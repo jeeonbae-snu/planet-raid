@@ -12,7 +12,7 @@
   gap: 10px;
 }
 #wsNav {
-  margin: 0 0 18px;
+  margin: 0 0 13px;
   border-bottom: 1px solid var(--border);
   gap: 18px;
 }
@@ -108,6 +108,8 @@
   --grade: var(--mint);
 }
 .wsLine small {
+  white-space: nowrap;
+  flex-shrink: 0;
   min-width: 4.1em;
   opacity: 0.84;
   font-weight: 600;
@@ -116,6 +118,7 @@
   margin-left: auto;
 }
 .wsLine b {
+  min-width: 0;
   font-weight: 600;
 }
 .wsCost,
@@ -229,7 +232,7 @@
   justify-content: space-between;
   min-height: 38px;
   padding: 9px 12px;
-  font-size: 0.87rem;
+  font-size: 0.875rem;
   text-align: left;
   white-space: normal;
 }
@@ -248,6 +251,162 @@
 #wsApplied {
   margin-bottom: 15px;
 }
+
+.wsRate,
+.wsBase,
+.wsChances {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+}
+.wsChances {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 9px 0 2px;
+}
+.wsChances div {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+.wsChances div + div {
+  border-left: 1px solid var(--border);
+}
+.wsChances span,
+.wsChance p,
+.wsCost p {
+  font-size: 0.875rem;
+  color: var(--dim);
+}
+.wsChances b {
+  color: var(--text);
+  font-size: 1.12rem;
+}
+.wsChances div:first-child b,
+.wsChance strong {
+  color: var(--mint);
+}
+.wsCost p {
+  margin-top: 4px;
+}
+.wsOdds {
+  display: grid;
+  gap: 7px;
+}
+#weaponPage .wsOdds h4 {
+  margin: 5px 0;
+}
+#weaponPage #wsPanel .wsRate {
+  grid-template-columns: minmax(140px, 1.3fr) minmax(40px, 1fr) minmax(70px, auto);
+  text-align: left;
+  padding: 10px 12px;
+  min-height: 44px;
+  background: var(--head);
+  font-size: 0.94rem;
+}
+#weaponPage #wsPanel .wsRate:is(:hover, [aria-pressed='true']) {
+  background: #1a3434;
+  border-color: var(--mint);
+}
+.wsRate b {
+  text-align: right;
+  font-weight: 700;
+}
+.wsTrack {
+  display: block;
+  height: 7px;
+  border-radius: 9px;
+  background: #37394c;
+  overflow: hidden;
+}
+.wsTrack i {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+  border-radius: 9px;
+}
+.wsChance {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--head);
+}
+.wsChance strong {
+  font-size: 1.25rem;
+}
+.wsChance p {
+  color: var(--light);
+}
+.wsBase {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+  font-size: 0.92rem;
+}
+.wsBase span {
+  color: var(--light);
+  overflow-wrap: anywhere;
+}
+#weaponPage .wsBase .wsEdit {
+  color: var(--mint);
+  border: none;
+  background: transparent;
+  padding: 0 4px;
+}
+#weaponPage #wsPanel .wsBest {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 40px;
+  color: #ffd37d;
+  border-color: #695237;
+  background: #2a2524;
+}
+.wsBest strong {
+  font-size: 1rem;
+}
+.wsMore summary {
+  padding: 7px 0;
+  color: var(--dim);
+}
+.wsDelta {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.wsDelta strong {
+  white-space: nowrap;
+}
+#weaponPage #wsPanel .wsActions button {
+  padding: 0 3px !important;
+}
+#wsPanel :focus-visible,
+#wsNav :focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+#wsPanel .wsActions button:disabled,
+#wsPanel .wsApply:disabled {
+  opacity: 0.5;
+}
+#wsPanel .wsForm .wsCheck {
+  min-height: 32px;
+}
+#wsPanel .wsMetrics {
+  padding: 11px 0;
+  gap: 12px;
+}
+#wsPanel .wsRecent > div {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+#wsPanel .wsRecent > button {
+  line-height: 1.4;
+}
+#wsPanel .wsDelta,
+#wsPanel .wsChance {
+  scroll-margin-top: 18px;
+}
 @media (max-width: 860px) {
   .wsGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -260,7 +419,51 @@
     flex-basis: 100%;
   }
 }
+.wsMetrics small {
+  display: block;
+  color: #ffd37d;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
 @media (max-width: 560px) {
+  .wsBase {
+    grid-template-columns: 1fr auto;
+    gap: 3px;
+  }
+  .wsBase span {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  #weaponPage #wsPanel .wsRate {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 7px;
+  }
+  .wsRate .wsTrack {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .wsChances {
+    gap: 4px;
+  }
+  .wsGrid .wsDelta strong {
+    font-size: 1.3rem;
+  }
+  #wsPanel .wsActions button {
+    min-height: 44px !important;
+  }
+  .wsGrid .wsMetrics small {
+    font-size: 0.8rem;
+  }
+  .wsGrid .wsLine b {
+    line-height: 1.45;
+  }
+  .wsGrid .wsLine .wsCheck {
+    flex-shrink: 0;
+  }
+  #wsPanel .wsResults .wpRow {
+    gap: 5px;
+  }
+
   #wsNav {
     gap: 0;
     justify-content: space-between;

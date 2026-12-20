@@ -65,6 +65,12 @@ const ScrollSim = (() => {
       dist.reduce((sum, n, i) => sum + (weapon + i * x.power >= target ? n : 0), 0),
     );
   }
-  return { start, preset, presets, apply, summary, odds };
+  function outlook(x) {
+    const { weapon, left } = summary(x);
+    const max = weapon + (x.chance > 0 ? left * x.power : 0);
+    const need = weapon >= x.target ? 0 : max < x.target ? null : Math.ceil((x.target - weapon) / x.power);
+    return { max, need, probability: odds(x, x.target) };
+  }
+  return { start, preset, presets, apply, summary, odds, outlook };
 })();
 if (typeof module !== 'undefined') module.exports = ScrollSim;

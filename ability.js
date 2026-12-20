@@ -60,7 +60,7 @@ const Abilities = (() => {
   ]) {
     add(id, name + '치', '', sets([1, 5], [6, 10], [11, 15], [20, 25]));
     add(id + 'Pct', name + '치 증가', '%', sets(null, null, [1, 5], [6, 10]));
-    add(id + 'Rate', name + '률', '%', sets(null, null, [3, 5], [8, 10]));
+    add(id + 'Rate', name + (id === 'avoid' ? '율' : '률'), '%', sets(null, null, [3, 5], [8, 10]));
     add(
       id + 'To',
       name + '치 비례 ' + (id === 'aim' ? 'MP' : 'HP'),

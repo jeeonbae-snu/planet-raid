@@ -1658,7 +1658,7 @@ function createCombatPage(root, dps) {
   });
   root.addEventListener('input', (ev) => {
     const el = ev.target;
-    if (el.dataset.num) return workshop.input(el);
+    if (el.dataset.num) return workshop.input(el, ev);
     if (el.id === 'wpSearch') {
       term = el.value;
       filter();
