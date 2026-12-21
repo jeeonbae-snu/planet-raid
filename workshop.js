@@ -14,15 +14,19 @@ const Workshop = (() => {
     if (query.has('cube')) return { mode: 'cube' };
     return query.has('sim') && !query.has('weapon') ? {} : null;
   }
-  function start(mode, s, grade) {
+  function start(mode, s, grade, slot) {
     const x = {
       count: 0, meso: 0, itemCost: 0, fees: 0, price: 0, unpriced: 0,
       honor: 0, circles: 0, goal: '', records: [], pick: null,
     };
-    if (mode === 'scroll') return { ...scroll.start(s), target: s.weapon, prices: {} };
+    if (mode === 'scroll') {
+      const item = scroll.start(s, slot);
+      return { ...item, target: item.name === 'accessory' ? 6 : scroll.compatible(item, s) ? s.weapon : item.base + 20, prices: {} };
+    }
+    slot ??= '무기';
     if (mode === 'cube')
-      return { ...x, level: s.level, grade: grade || s.grade, suspicious: false, prices: {}, appraisal: null,
-        criteria: { kind: 'sum', rows: [{ key: 'boss', min: 30 }] } };
+      return { ...x, slot, level: slot === '무기' ? s.level : 120, grade: grade || (slot === '무기' ? s.grade : 'U'), suspicious: false, prices: {}, appraisal: null,
+        criteria: { kind: 'sum', rows: [slot === '무기' ? { key: 'boss', min: 30 } : { key: 'STRPct', min: 21 }] } };
     const has = s.ability.some((o) => o.id);
     const g = grade || (has ? s.ability[0].grade : 'R');
     const lines = has && g === s.ability[0].grade ? A.normalize(s.ability) : empty(g);
@@ -67,15 +71,17 @@ const Workshop = (() => {
     return { value, formatted, pos };
   }
   const product = (x) =>
-    x.history ? (x.custom ? 'custom' : String(x.chance)) : x.suspicious ? 'odd' : 'miracle';
-  function switchItem(x, key, job) {
+    x.history ? scroll.product(x) : x.suspicious ? 'odd' : 'miracle';
+  function switchItem(x, key) {
     const prev = product(x);
     if (key === prev) return;
     if (x.history) {
-      if (key !== 'custom') Object.assign(x, scroll.preset(job, Number(key)));
+      if (x.custom) x.manual = { chance: x.chance, breakRate: x.breakRate, power: x.power, stat: x.stat };
+      if (key === 'custom') Object.assign(x, x.manual || scroll.preset(x.name, 60), { chaos: false });
+      else Object.assign(x, scroll.preset(x.name, key === 'chaos' ? key : Number(key)));
       x.custom = key === 'custom';
     } else {
-      if (!['miracle', 'odd'].includes(key) || (key === 'odd' && x.level < 85))
+      if (!['miracle', 'odd'].includes(key))
         throw RangeError('큐브 종류 오류');
       x.suspicious = key === 'odd';
     }
@@ -85,9 +91,9 @@ const Workshop = (() => {
   // 95를 입력하는 중간의 9 때문에 기존 수상한 큐브와 단가가 사라지지 않게 한다.
   function setLevel(x, level, previous = x) {
     if (x.count || !Number.isInteger(level) || level < 1 || level > 300)
-      throw RangeError('시작 전 무기 레벨을 확인하세요.');
+      throw RangeError('시작 전 장비 레벨을 확인하세요.');
     x.level = level;
-    switchItem(x, level >= 85 && previous.suspicious ? 'odd' : 'miracle');
+    switchItem(x, previous.suspicious ? 'odd' : 'miracle');
     x.goal = supportsGoal(x, previous.goal) ? previous.goal : '';
   }
   // 현재 등급에서 승급할 수 있는 등급까지 포함한다. 잠근 줄은 새 목표에서 제외한다.
@@ -104,19 +110,15 @@ const Workshop = (() => {
     }
     if (key === 'target') return cube.estimate(x).possible;
     if (key === 'up') return x.grade !== 'U';
-    const grades = ['U', 'E', 'R'].slice(0, ['U', 'E', 'R'].indexOf(x.grade) + 1);
-    return grades.some((g) =>
-      P.table(x.level, g).rest.some((o) =>
-        key === 'two' ? ['boss', 'ignore'].includes(o.key) : o.key === key,
-      ),
-    );
+    const labels = cube.available(x);
+    return key === 'two' ? !!(labels.ignore || labels.boss) : Object.hasOwn(labels, key);
   }
   function run(x, n, rng = Math.random) {
     if (!Number.isInteger(n) || n < 1 || n > 1000 || !supportsGoal(x, x.goal))
       throw RangeError('횟수와 목표를 확인하세요.');
     const { ability: lines } = x;
     const matches = x.goal === 'target' ? cube.matcher(x.criteria) : null;
-    const roll = lines ? null : cube.create(x.level, x.suspicious);
+    const roll = lines ? null : cube.create(x.level, x.suspicious, x.slot);
     x.stopped = false;
     x.unavailable = false;
     for (let i = 0; i < n; i++) {
@@ -134,7 +136,8 @@ const Workshop = (() => {
         const r = roll(x.grade, rng);
         x.grade = r.grade;
         cost = turnCost(x);
-        rec = { patch: { grade: r.grade, current: r.current }, rows: r.rows, item: product(x) };
+        const patch = x.slot === '무기' ? { grade: r.grade, current: r.current } : null;
+        rec = { patch, rows: r.rows, item: product(x) };
       }
       x.itemCost += cost.item;
       x.fees += cost.fee;

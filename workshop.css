@@ -94,8 +94,21 @@
 }
 .wsCompare span { font-size: 1.25rem; color: var(--mint) }
 .wsRoll { color: var(--light); font-size: .92rem; font-weight: 650 }
-.wsPresets { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px }
-#simPage .wsPresets button { padding-inline: 2px; min-height: 40px; white-space: normal; line-height: 1.2 }
+.wsPresets { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px }
+#simPage .wsPresets button {
+  display: flex; gap: 6px; align-items: center; justify-content: center;
+  padding: 7px 2px; min-height: 48px; white-space: nowrap; line-height: 1.2; font-size: .9rem;
+}
+.wsPresets .sprite { width: 28px; height: 28px; flex: none; filter: drop-shadow(0 2px 1px #0006) }
+#simPage #wsPanel [data-do="preset-chaos"][aria-pressed="true"],
+#simPage #wsPanel .wsForge[data-scroll="chaos"] .wsCast {
+  color: #ecd7ff; background: linear-gradient(#483056,#30243f); border-color: #be8dfa;
+}
+#simPage #wsPanel .wsForge[data-scroll="chaos"] .wsCast:enabled:hover { background: #513565 }
+.wsChaos b { color: #e5c5ff }
+@media (max-width: 450px), (min-width: 861px) and (max-width: 1040px) {
+  #simPage .wsPresets button { flex-direction: column; gap: 4px }
+}
 @media (max-width: 395px) {
   #simPage .wsPresets button { font-size: .8rem }
 }
@@ -126,10 +139,6 @@
   flex-wrap: wrap;
   color: var(--light);
   font-size: 0.94rem;
-}
-#simPage .wsHead select {
-  width: auto;
-  max-width: 55%;
 }
 .wsHead .wsLink {
   margin-left: auto;
@@ -505,10 +514,6 @@
   }
   .wsForm {
     gap: 10px;
-  }
-  .wsHead span {
-    order: 2;
-    flex-basis: 100%;
   }
 }
 .wsTarget, #wsForecast {
