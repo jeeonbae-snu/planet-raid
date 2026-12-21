@@ -26,7 +26,7 @@ const Workshop = (() => {
     slot ??= '무기';
     if (mode === 'cube')
       return { ...x, slot, level: slot === '무기' ? s.level : 120, grade: grade || (slot === '무기' ? s.grade : 'U'), suspicious: false, prices: {}, appraisal: null,
-        criteria: { kind: 'sum', rows: [slot === '무기' ? { key: 'boss', min: 30 } : { key: 'STRPct', min: 21 }] } };
+        criteria: { kind: 'sum', rows: [{ key: '', min: '' }] } };
     const has = s.ability.some((o) => o.id);
     const g = grade || (has ? s.ability[0].grade : 'R');
     const lines = has && g === s.ability[0].grade ? A.normalize(s.ability) : empty(g);
@@ -106,6 +106,7 @@ const Workshop = (() => {
     switchItem(x, previous.suspicious ? 'odd' : 'miracle');
     x.goal = supportsGoal(x, previous.goal) ? previous.goal : '';
   }
+  const hasTarget = x => x.criteria.rows.length > 0 && x.criteria.rows.every(row => row.key && row.min > 0);
   // 현재 등급에서 승급할 수 있는 등급까지 포함한다. 잠근 줄은 새 목표에서 제외한다.
   function supportsGoal(x, key) {
     if (!key) return true;
@@ -118,7 +119,7 @@ const Workshop = (() => {
           !locked && (i ? A.following[x.grade] : [x.grade]).some((g) => A.map[key].values[g].length),
       );
     }
-    if (key === 'target') return cube.estimate(x).possible;
+    if (key === 'target') return hasTarget(x) && cube.estimate(x).possible;
     if (key === 'up') return x.grade !== 'U';
     const labels = cube.available(x);
     return key === 'two' ? !!(labels.ignore || labels.boss) : Object.hasOwn(labels, key);
@@ -222,6 +223,6 @@ const Workshop = (() => {
       records.reduce((best, r) => (!best || result(r.patch) >= result(best.patch) ? r : best), null);
     return gain;
   }
-  return { modes, route, start, run, promote, appraisal, turnCost, compare, supportsGoal, parsePrice, priceEdit, switchItem, setLevel };
+  return { modes, route, start, run, promote, appraisal, turnCost, compare, hasTarget, supportsGoal, parsePrice, priceEdit, switchItem, setLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Workshop;

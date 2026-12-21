@@ -127,7 +127,6 @@ function createWorkshop(root, readProfile, openWeapon) {
       if (mode === 'cube' && x?.slot) {
         Object.assign(state, { level: x.level, grade: x.grade, suspicious: x.suspicious,
           price: x.price, prices: { ...x.prices }, appraisal: x.appraisal });
-        if (item !== '무기') state.criteria.rows[0].min = x.level >= 75 ? 21 : x.level >= 35 ? 14 : 7;
       }
       sessions.set(sessionKey, state);
     }
@@ -189,7 +188,7 @@ function createWorkshop(root, readProfile, openWeapon) {
   function baseline() {
     const ab = mode === 'ability',
       rows = baseRows().filter(Boolean);
-    return `<div class="wsBase"><b>${h(s.job)} · ${ab ? '현재 어빌리티' : '현재 잠재'}</b><span>${rows.length ? rows.map(rowText).join(' / ') : '옵션 없음'}</span>
+    return `<div class="wsBase"><b>${ab ? '현재 어빌리티' : '현재 잠재'}</b><span>${rows.length ? rows.map(rowText).join(' / ') : '옵션 없음'}</span>
       <button type="button" class="wsEdit" data-do="edit">무기 잠재로 이동</button></div>`;
   }
   function scrollChance(r, p) {
@@ -217,30 +216,6 @@ function createWorkshop(root, readProfile, openWeapon) {
     const keys = [unique, 'invincible', 'skillLevel', 'steal', 'STRPct', 'DEXPct', 'INTPct', 'LUKPct', 'allPct', 'hp'];
     return Object.fromEntries(keys.filter(key => labels[key]).map(key => [key, labels[key]]));
   }
-  function examples() {
-    const labels = CubeSim.available(x);
-    if (x.slot === '무기') {
-      const goals = {};
-      if (labels.boss) {
-        goals.mix = ['보30 방45', ['boss', 30], ['ignore', 45]];
-        goals.boss = ['보60', ['boss', 60]];
-      }
-      if (labels.ignore && x.level >= 50) {
-        goals.power = ['방60 공6', ['ignore', 60], ['atkPct', 6]];
-        goals.magic = ['방60 마6', ['ignore', 60], ['magicPct', 6]];
-      }
-      if (labels.boss) return goals;
-      return { atk: ['공격력 6%', ['atkPct', 6]], magic: ['마력 6%', ['magicPct', 6]] };
-    }
-    const value = x.level >= 75 ? 21 : x.level >= 35 ? 14 : 7;
-    const goals = Object.fromEntries(['STR', 'DEX', 'INT', 'LUK'].map(stat =>
-      [stat, [stat + ' ' + value + '%', [stat + 'Pct', value]]]));
-    const skill = CubeSim.skills[x.slot]?.[1];
-    if (labels[skill]) goals.skill = [labels[skill], [skill, 1]];
-    if (labels.invincible) goals.invincible = ['피격 후 무적 2초', ['invincible', 2]];
-    if (labels.steal) goals.steal = ['오토스틸 2%', ['steal', 2]];
-    return goals;
-  }
   function targetEditor() {
     const { kind, rows } = x.criteria;
     const labels = CubeSim.available(x);
@@ -248,23 +223,23 @@ function createWorkshop(root, readProfile, openWeapon) {
       <div class="wpRow"><h4>목표 옵션</h4><select data-choose="kind" aria-label="목표 판정 방식">
         <option value="sum" ${kind === 'sum' ? 'selected' : ''}>옵션별 합계</option>
         <option value="lines" ${kind === 'lines' ? 'selected' : ''}>줄별 최소</option></select></div>
-      <div class="wsExamples">${Object.entries(examples()).map(([key,[label]]) => btn('example-' + key,label)).join('')}</div>
       ${rows.map(({key,min}, i) => {
         const choices = { ...labels };
-        if (!choices[key]) choices[key] = (CubeSim.options[key] || CubeSim.extras[key]) + ' (등장 불가)';
+        if (key && !choices[key]) choices[key] = (CubeSim.options[key] || CubeSim.extras[key]) + ' (등장 불가)';
         return `<div class="wsGoalRow">
-          <select data-choose="option-${i}" aria-label="목표 옵션 ${i+1}">${Object.entries(choices).map(([id, label]) => `<option value="${id}" ${id === key ? 'selected' : ''}>${label}</option>`).join('')}</select>
-          <input type="number" inputmode="numeric" required min="1" max="99999" step="1" data-num="min-${i}" aria-label="최소 수치 ${i+1}" value="${min}">
-          <span>이상</span><button type="button" data-do="remove-${i}" aria-label="조건 ${i+1} 삭제" ${rows.length === 1 ? 'disabled' : ''}>×</button>
+          <select data-choose="option-${i}" aria-label="목표 옵션 ${i+1}"><option value="" disabled ${!key ? 'selected' : ''}>옵션 선택</option>${Object.entries(choices).map(([id, label]) => `<option value="${id}" ${id === key ? 'selected' : ''}>${label}</option>`).join('')}</select>
+          <input type="number" inputmode="numeric" ${key ? 'required' : 'disabled'} min="1" max="99999" step="1" data-num="min-${i}" aria-label="최소 수치 ${i+1}" value="${min}">
+          <span>이상</span><button type="button" data-do="remove-${i}" aria-label="조건 ${i+1} 삭제" ${rows.length === 1 && !key ? 'disabled' : ''}>×</button>
         </div>`;
       }).join('')}
-      ${rows.length < 3 ? btn('add-condition','+ 조건 추가',false,'wsAdd') : ''}
+      ${rows.length < 3 && Workshop.hasTarget(x) ? btn('add-condition','+ 조건 추가',false,'wsAdd') : ''}
       <p>${kind === 'sum' ? '세 줄에서 옵션별로 합산해 모든 조건을 충족해야 해요.' : '순서와 관계없이 조건마다 서로 다른 한 줄이 필요해요.'}</p>
       <div id="wsForecast" role="status"></div>
     </section>`;
   }
   function forecast(bad) {
     const box = panel.querySelector('#wsForecast');
+    if (!Workshop.hasTarget(x)) { box.replaceChildren(); return false; }
     if (bad) {
       box.textContent = '입력값을 확인해 주세요.';
       return false;
@@ -301,6 +276,7 @@ function createWorkshop(root, readProfile, openWeapon) {
         ? { boss: '보공', ignore: '방무', crit: '크리티컬 확률', atk: '공격력', magic: '마력', total: '총뎀' }
         : { target: '입력한 목표 옵션 달성', ...quickGoals() }),
     };
+    if (!ab && !x.criteria.rows.some(row => row.key)) delete goals.target;
     for (const key of Object.keys(goals)) if (key !== 'target' && !Workshop.supportsGoal(x, key)) delete goals[key];
     if (!Object.hasOwn(goals, x.goal)) x.goal = '';
     return select('goal', '자동 중단 조건', goals, x.goal);
@@ -517,7 +493,7 @@ function createWorkshop(root, readProfile, openWeapon) {
     <div class="wsStats">${metric(p, fmt(r.weapon) + ' (' + signed(r.weapon - x.base) + ')')}${metric(stat, fmt(r.weaponStat) + ' (' + signed(r.weaponStat - x.baseStat) + ')')}</div>
     ${scrollChance(r, p)}
     ${!r.left ? btn('retry', '같은 조건으로 다시 시작') : ''}
-    ${S.compatible(x, s) ? btn('apply', full ? '장비 입력 범위를 초과했어요' : h(s.job) + ' 무기에 반영', full || !x.history.length, 'wsApply') : ''}
+    ${S.compatible(x, s) ? btn('apply', full ? '장비 입력 범위를 초과했어요' : '현재 무기에 반영', full || !x.history.length, 'wsApply') : ''}
     ${S.compatible(x, s) && !full && x.history.length ? damage(patch) : ''}`
    }
     ${
@@ -559,20 +535,11 @@ function createWorkshop(root, readProfile, openWeapon) {
   }
   function click(button) {
     const action = button.dataset.do;
-    if (action.startsWith('example-')) {
-      const [, ...goal] = examples()[action.slice(8)];
-      x.criteria = { kind: 'sum', rows: goal.map(([key, min]) => ({ key, min })) };
-      x.stopped = x.unavailable = false;
-      return render();
-    }
     if (action === 'add-condition' || action.startsWith('remove-')) {
       const rows = x.criteria.rows;
-      if (action === 'add-condition' && rows.length < 3) {
-        const labels = CubeSim.available(x);
-        const keys = x.slot === '무기' ? ['ignore','boss','atkPct','magicPct'] : ['allPct','STRPct','hp'];
-        const key = keys.find(k => labels[k] && !rows.some(r => r.key === k)) || rows[0].key;
-        rows.push({ key, min: key === 'ignore' ? 15 : key === 'boss' ? 20 : 6 });
-      } else if (rows.length > 1) rows.splice(Number(action.slice(7)), 1);
+      if (action === 'add-condition') rows.push({ key: '', min: '' });
+      else if (rows.length === 1) rows[0] = { key: '', min: '' };
+      else rows.splice(Number(action.slice(7)), 1);
       x.stopped = x.unavailable = false;
       return render();
     }

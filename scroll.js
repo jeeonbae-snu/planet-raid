@@ -7,7 +7,7 @@ const ScrollSim = (() => {
   const chaos = { chaos: true, chance: 60, breakRate: 0, power: 0, stat: 0 };
   const product = x => x.chaos ? 'chaos' : x.custom ? 'custom' : String(x.chance);
   const label = id => id === 'chaos' ? '혼돈의 주문서 60%' : id === 'custom' ? '직접 입력'
-    : ([30, 70].includes(Number(id)) ? '저주 ' : '') + id + '%';
+    : id + '%';
   function rollChaos(value, rng) {
     if (value <= 0) return 0;
     let draw = rng() * 10000;
