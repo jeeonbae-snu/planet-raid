@@ -29,6 +29,11 @@ const ScrollSim = (() => {
     const spent = x.history.reduce((n, o) => n + o.price, 0);
     return { weapon, weaponStat, spent, successes, left: x.destroyed ? 0 : x.slots - x.history.length };
   }
+  function outcome(event) {
+    if (!event) return 'ready';
+    if (event.destroyed) return 'break';
+    return event.success ? 'hit' : 'miss';
+  }
   function apply(x, all = false, rng = Math.random) {
     const { chance, breakRate, power, stat, price, slots } = x;
     if (
@@ -71,6 +76,6 @@ const ScrollSim = (() => {
     const need = weapon >= x.target ? 0 : max < x.target ? null : Math.ceil((x.target - weapon) / x.power);
     return { max, need, probability: odds(x, x.target) };
   }
-  return { start, preset, presets, apply, summary, odds, outlook };
+  return { start, preset, presets, outcome, apply, summary, odds, outlook };
 })();
 if (typeof module !== 'undefined') module.exports = ScrollSim;

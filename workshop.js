@@ -15,10 +15,14 @@ const Workshop = (() => {
     return query.has('sim') && !query.has('weapon') ? {} : null;
   }
   function start(mode, s, grade) {
-    const x = { count: 0, meso: 0, price: 0, honor: 0, circles: 0, goal: '', records: [], pick: null };
+    const x = {
+      count: 0, meso: 0, itemCost: 0, fees: 0, price: 0, unpriced: 0,
+      honor: 0, circles: 0, goal: '', records: [], pick: null,
+    };
     if (mode === 'scroll') return { ...scroll.start(s), target: s.weapon, prices: {} };
     if (mode === 'cube')
-      return { ...x, level: s.level, grade: grade || s.grade, suspicious: false, prices: {}, unpriced: 0 };
+      return { ...x, level: s.level, grade: grade || s.grade, suspicious: false, prices: {}, appraisal: null,
+        criteria: { kind: 'sum', rows: [{ key: 'boss', min: 30 }] } };
     const has = s.ability.some((o) => o.id);
     const g = grade || (has ? s.ability[0].grade : 'R');
     const lines = has && g === s.ability[0].grade ? A.normalize(s.ability) : empty(g);
@@ -31,6 +35,16 @@ const Workshop = (() => {
       locks: [false, false, false],
       circle: false,
     };
+  }
+  // 120제까지는 상급 돋보기로 감정 가능. 다른 가격으로 구입하면 직접 입력한다.
+  function appraisal(level) {
+    return level <= 30 ? 4000 : level <= 70 ? 16000 : level <= 120 ? 64000 : 256000;
+  }
+  function turnCost(x, paid) {
+    const abilityRoll = !!x.ability;
+    const fee = abilityRoll ? (paid ?? ability.cost(x.grade, x)).meso : (x.appraisal ?? appraisal(x.level));
+    const item = !abilityRoll || x.circle ? x.price : 0;
+    return { fee, item, total: fee + item, missing: (!abilityRoll || x.circle) && !item };
   }
   function parsePrice(text) {
     const input = text.trim();
@@ -88,6 +102,7 @@ const Workshop = (() => {
           !locked && (i ? A.following[x.grade] : [x.grade]).some((g) => A.map[key].values[g].length),
       );
     }
+    if (key === 'target') return cube.estimate(x).possible;
     if (key === 'up') return x.grade !== 'U';
     const grades = ['U', 'E', 'R'].slice(0, ['U', 'E', 'R'].indexOf(x.grade) + 1);
     return grades.some((g) =>
@@ -100,31 +115,38 @@ const Workshop = (() => {
     if (!Number.isInteger(n) || n < 1 || n > 1000 || !supportsGoal(x, x.goal))
       throw RangeError('횟수와 목표를 확인하세요.');
     const { ability: lines } = x;
+    const matches = x.goal === 'target' ? cube.matcher(x.criteria) : null;
     const roll = lines ? null : cube.create(x.level, x.suspicious);
     x.stopped = false;
     x.unavailable = false;
     for (let i = 0; i < n; i++) {
       const before = x.grade;
-      let rec;
+      let rec, cost;
       if (lines) {
         const r = ability.roll(x.ability, x, rng);
         x.ability = r.ability;
         x.locks = r.locks;
         x.grade = x.ability[0].grade;
-        for (const key of ['meso', 'honor', 'circles']) x[key] += r.paid[key];
+        cost = turnCost(x, r.paid);
+        for (const key of ['honor', 'circles']) x[key] += r.paid[key];
         rec = { patch: { ability: x.ability }, rows: x.ability };
       } else {
         const r = roll(x.grade, rng);
         x.grade = r.grade;
-        x.meso += x.price;
-        if (!x.price) x.unpriced++;
-        rec = { patch: { grade: r.grade, current: r.current }, rows: r.rows, price: x.price, item: product(x) };
+        cost = turnCost(x);
+        rec = { patch: { grade: r.grade, current: r.current }, rows: r.rows, item: product(x) };
       }
+      x.itemCost += cost.item;
+      x.fees += cost.fee;
+      x.meso += cost.total;
+      if (cost.missing) x.unpriced++;
+      rec.price = cost.item;
+      rec.fee = cost.fee;
       rec.no = ++x.count;
       x.records.push(rec);
       x.pick = rec;
       if (
-        x.goal === 'up'
+        matches ? matches(rec.rows) : x.goal === 'up'
           ? ['R', 'E', 'U', 'L'].indexOf(x.grade) > ['R', 'E', 'U', 'L'].indexOf(before)
           : x.goal === 'two'
             ? rec.rows.filter((o) => ['boss', 'ignore'].includes(o.key)).length >= 2
@@ -163,6 +185,6 @@ const Workshop = (() => {
       records.reduce((best, r) => (!best || result(r.patch) >= result(best.patch) ? r : best), null);
     return gain;
   }
-  return { modes, route, start, run, compare, supportsGoal, parsePrice, priceEdit, switchItem, setLevel };
+  return { modes, route, start, run, appraisal, turnCost, compare, supportsGoal, parsePrice, priceEdit, switchItem, setLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Workshop;
