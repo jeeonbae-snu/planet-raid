@@ -1,3 +1,21 @@
+/* 6개 탭은 휴대폰에서 두 줄로 배치한다. */
+@media (max-width: 1590px) {
+  .navbar h1 span { display:none }
+  .navbar { gap:18px }
+  .mainTabs { gap:10px }
+}
+@media (max-width: 1360px) {
+  .navbar { flex-wrap:wrap; height:auto; gap:0; padding-top:12px }
+  .mainTabs { width:100%; order:3; margin-top:9px; gap:6px }
+  .mainTabs button { flex:1; min-height:44px }
+}
+@media (max-width: 705px) {
+  .mainTabs { grid-template-columns:repeat(6,1fr); gap:4px }
+}
+@media (max-width: 540px) {
+  .mainTabs { grid-template-columns:repeat(3,1fr); gap:0 5px; overflow:visible }
+  .mainTabs button { min-height:39px }
+}
 #wsNav,
 .wsHead,
 .wsActions,

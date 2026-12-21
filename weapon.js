@@ -1769,10 +1769,11 @@ function createCombatPage(root, dps) {
         return data?.[job] ? profile(job, data, true) : null;
       } catch { return null; }
     },
-    open() {
+    open(mode) {
+      workshop?.setMode(mode);
       if (loaded) {
         if (!root.firstChild) pageView();
-        workshop?.syncAddress();
+        else workshop?.render();
         return;
       }
       loaded = true;
@@ -1790,7 +1791,6 @@ function createCombatPage(root, dps) {
       } catch {}
       s = profile(job);
       pageView();
-      workshop?.syncAddress();
     },
   };
 }
@@ -1802,10 +1802,10 @@ const CombatUI = (() => {
   };
   return {
     getDps: job => views.dps.getDps(job),
-    open(page) {
+    open(page, mode) {
       const other = page === 'dps' ? 'weapon' : 'dps';
       $(other + 'Page').replaceChildren();
-      views[page].open();
+      views[page].open(mode);
     },
   };
 })();

@@ -19,8 +19,9 @@ const RaidTeams = (() => {
   let state = null,
     busy = false,
     team = '';
-  const pages = ['personal', 'party', 'split', 'weapon', 'dps', 'estimate'];
-  function selectPage(page) {
+  const pages = ['personal', 'party', 'split', 'weapon', 'dps'];
+  function selectPage(page, mode = 'compare') {
+    $('cubeTab').setAttribute('aria-pressed', 'false');
     for (const id of pages) {
       $(id + 'Tab').setAttribute('aria-pressed', id === page);
       $(id + 'Page').hidden = id !== page;
@@ -31,8 +32,7 @@ const RaidTeams = (() => {
     if (location.protocol !== 'file:')
       history.replaceState(null, '', location.pathname + (page === 'personal' ? '' : '?' + page + '=1'));
     if (page === 'split') Calculator.open();
-    if (page === 'estimate') EstimateUI.open();
-    if (page === 'weapon' || page === 'dps') CombatUI.open(page);
+    if (page === 'weapon' || page === 'dps') CombatUI.open(page, mode);
     if (show) {
       if (!state) {
         body.innerHTML = '<p class="gLoading">공대 정보를 불러오는 중…</p>';
@@ -41,6 +41,7 @@ const RaidTeams = (() => {
     }
   }
   for (const page of pages) $(page + 'Tab').onclick = () => selectPage(page);
+  $('cubeTab').onclick = () => selectPage('weapon', 'cube');
   const post = RaidAccess.party;
   async function load(action, payload = {}, success = '', quiet = false, registerAfter = false) {
     if (busy) return;
@@ -57,7 +58,6 @@ const RaidTeams = (() => {
       if (quiet && modal.open) return;
       const unchanged = JSON.stringify(state) === JSON.stringify(next);
       if (modal.open) modal.close();
-      if (['deleteParty', 'leave'].includes(action)) EstimateUI.forgetTeam();
       state = next;
       team = next.team || '';
       message('');
@@ -177,7 +177,7 @@ const RaidTeams = (() => {
     <section class="gPanel gRoster">
       ${
         lead
-          ? `<div class="gRow"><h2>공대원 스펙 <span>${members.length}명</span></h2><div class="gButtons">${act('estimate', icon('estimate') + '클리어 견적')}${act('invite', '공대원 초대')}${act('add', icon('add') + '공대원 추가', 'primary')}</div></div>
+          ? `<div class="gRow"><h2>공대원 스펙 <span>${members.length}명</span></h2><div class="gButtons">${act('invite', '공대원 초대')}${act('add', icon('add') + '공대원 추가', 'primary')}</div></div>
       ${leaderTable(members)}`
           : `<div class="gRow"><h2>내 스펙</h2>${chip(mine().nick, 'good')}</div>${statCard(mine())}`
       }
@@ -398,7 +398,6 @@ const RaidTeams = (() => {
         modal.close();
         break;
       case 'mode':
-        EstimateUI.forgetTeam();
         RaidAccess.switchMode(!state.guest);
         state = null;
         team = '';
@@ -410,11 +409,6 @@ const RaidTeams = (() => {
         break;
       case 'refresh':
         load('view', {}, '공대 정보를 새로 불러왔어요.');
-        break;
-      case 'estimate':
-        if (!state?.isLeader) break;
-        selectPage('estimate');
-        EstimateUI.importTeam(state.team);
         break;
       case 'register':
         register();
@@ -533,7 +527,8 @@ const RaidTeams = (() => {
   modal.addEventListener('click', handle);
   const query = new URLSearchParams(location.search);
   const openPage = pages.find((id) => query.has(id));
-  if (openPage) selectPage(openPage);
+  if (openPage) selectPage(openPage, query.get('sim'));
+  else if (query.has('cube')) selectPage('weapon', 'cube');
   function refresh() {
     if (!document.hidden && !main.hidden && !modal.open && state?.team && !busy) load('view', {}, '', true);
   }

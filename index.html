@@ -9,38 +9,35 @@
     <meta name="theme-color" content="#101119" />
     <title>Planet Raid · 메이플 플래닛 보스 시간표</title>
     <link rel="icon" href="planet.svg" />
-    <link rel="stylesheet" href="style.css?v=20235fa3a0fd" />
-    <link rel="stylesheet" href="party.css?v=20235fa3a0fd" />
-    <link rel="stylesheet" href="split.css?v=20235fa3a0fd" />
-    <link rel="stylesheet" href="weapon.css?v=20235fa3a0fd" />
-    <link rel="stylesheet" href="workshop.css?v=20235fa3a0fd" />
-    <link rel="stylesheet" href="estimate.css?v=20235fa3a0fd" />
-    <script src="raids.js?v=20235fa3a0fd" defer></script>
-    <script src="schedule.js?v=20235fa3a0fd" defer></script>
-    <script src="art.js?v=20235fa3a0fd" defer></script>
-    <script src="move.js?v=20235fa3a0fd" defer></script>
-    <script src="rewards.js?v=20235fa3a0fd" defer></script>
-    <script src="ledger.js?v=20235fa3a0fd" defer></script>
-    <script src="access.js?v=20235fa3a0fd" defer></script>
-    <script src="preset-data.js?v=20235fa3a0fd" defer></script>
-    <script src="presets.js?v=20235fa3a0fd" defer></script>
-    <script src="app.js?v=20235fa3a0fd" defer></script>
-    <script src="split.js?v=20235fa3a0fd" defer></script>
-    <script src="calculator.js?v=20235fa3a0fd" defer></script>
-    <script src="skills.js?v=20235fa3a0fd" defer></script>
-    <script src="ability.js?v=20235fa3a0fd" defer></script>
-    <script src="potential.js?v=20235fa3a0fd" defer></script>
-    <script src="dps.js?v=20235fa3a0fd" defer></script>
-    <script src="cube.js?v=20235fa3a0fd" defer></script>
-    <script src="ability-roll.js?v=20235fa3a0fd" defer></script>
-    <script src="scroll.js?v=20235fa3a0fd" defer></script>
-    <script src="workshop.js?v=20235fa3a0fd" defer></script>
-    <script src="workshop-ui.js?v=20235fa3a0fd" defer></script>
-    <script src="weapon.js?v=20235fa3a0fd" defer></script>
-    <script src="estimate.js?v=20235fa3a0fd" defer></script>
-    <script src="estimate-ui.js?v=20235fa3a0fd" defer></script>
-    <script src="party.js?v=20235fa3a0fd" defer></script>
-    <script src="backup.js?v=20235fa3a0fd" defer></script>
+    <link rel="stylesheet" href="style.css?v=42701f2f4617" />
+    <link rel="stylesheet" href="party.css?v=42701f2f4617" />
+    <link rel="stylesheet" href="split.css?v=42701f2f4617" />
+    <link rel="stylesheet" href="weapon.css?v=42701f2f4617" />
+    <link rel="stylesheet" href="workshop.css?v=42701f2f4617" />
+    <script src="raids.js?v=42701f2f4617" defer></script>
+    <script src="schedule.js?v=42701f2f4617" defer></script>
+    <script src="art.js?v=42701f2f4617" defer></script>
+    <script src="move.js?v=42701f2f4617" defer></script>
+    <script src="rewards.js?v=42701f2f4617" defer></script>
+    <script src="ledger.js?v=42701f2f4617" defer></script>
+    <script src="access.js?v=42701f2f4617" defer></script>
+    <script src="preset-data.js?v=42701f2f4617" defer></script>
+    <script src="presets.js?v=42701f2f4617" defer></script>
+    <script src="app.js?v=42701f2f4617" defer></script>
+    <script src="split.js?v=42701f2f4617" defer></script>
+    <script src="calculator.js?v=42701f2f4617" defer></script>
+    <script src="skills.js?v=42701f2f4617" defer></script>
+    <script src="ability.js?v=42701f2f4617" defer></script>
+    <script src="potential.js?v=42701f2f4617" defer></script>
+    <script src="dps.js?v=42701f2f4617" defer></script>
+    <script src="cube.js?v=42701f2f4617" defer></script>
+    <script src="ability-roll.js?v=42701f2f4617" defer></script>
+    <script src="scroll.js?v=42701f2f4617" defer></script>
+    <script src="workshop.js?v=42701f2f4617" defer></script>
+    <script src="workshop-ui.js?v=42701f2f4617" defer></script>
+    <script src="weapon.js?v=42701f2f4617" defer></script>
+    <script src="party.js?v=42701f2f4617" defer></script>
+    <script src="backup.js?v=42701f2f4617" defer></script>
   </head>
   <body>
     <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -66,9 +63,8 @@
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" />
       </symbol>
-      <symbol id="i-estimate" viewBox="0 0 24 24">
-        <circle cx="11" cy="13" r="9" /><circle cx="11" cy="13" r="4" />
-        <path d="M11 13 21 3m-4 4V3m0 4h4" />
+      <symbol id="i-cube" viewBox="0 0 24 24">
+        <path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm-9 5 9 5 9-5m-9 5v10M7.5 4.5l9 5" />
       </symbol>
       <symbol id="i-dps" viewBox="0 0 24 24">
         <path d="M3 19h18M5 15v-4m5 4V8m5 7v-3m5 3V6M3 7l6-4 6 5 6-6" />
@@ -110,11 +106,11 @@
           <button id="weaponTab" type="button" aria-pressed="false" aria-controls="weaponPage">
             <svg aria-hidden="true"><use href="#i-weapon" /></svg>무기 잠재
           </button>
+          <button id="cubeTab" type="button" aria-pressed="false" aria-controls="weaponPage">
+            <svg aria-hidden="true"><use href="#i-cube" /></svg>큐브 시뮬
+          </button>
           <button id="dpsTab" type="button" aria-pressed="false" aria-controls="dpsPage">
             <svg aria-hidden="true"><use href="#i-dps" /></svg>주력기 DPS
-          </button>
-          <button id="estimateTab" type="button" aria-pressed="false" aria-controls="estimatePage">
-            <svg aria-hidden="true"><use href="#i-estimate" /></svg>공대 견적
           </button>
         </nav>
         <div class="controls" id="personalTools">
@@ -208,7 +204,6 @@
     <dialog id="partyModal" aria-labelledby="partyModalTitle"></dialog>
     <main class="wrap combatPage" id="weaponPage" hidden></main>
     <main class="wrap combatPage" id="dpsPage" hidden></main>
-    <main class="wrap" id="estimatePage" hidden></main>
     <main class="wrap" id="splitPage" hidden>
       <div class="spHead">
         <h2>분배 계산기</h2>

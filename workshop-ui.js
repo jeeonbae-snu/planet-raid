@@ -5,8 +5,7 @@ function createWorkshop(root, apply) {
     S = ScrollSim,
     h = escapeHtml;
   const tabs = { compare: '잠재 비교', cube: '큐브', ability: '어빌리티', scroll: '주문서 작' };
-  const initial = new URLSearchParams(location.search).get('sim');
-  let mode = Object.hasOwn(tabs, initial) ? initial : 'compare';
+  let mode = 'compare';
   let s, spec, defense, boss, panel, x, compare, signature;
   const sessions = new Map();
   const fmt = (n) => n.toLocaleString('ko-KR', { maximumFractionDigits: 3 });
@@ -59,7 +58,10 @@ function createWorkshop(root, apply) {
   const traits = () =>
     `${s.level}제${s.hand ? ' · ' + P.swords[s.hand].label : ''} · ${powerName()} ${fmt(s.weapon)} · ${P.jobs[s.job][0]} +${fmt(s.weaponStat)}`;
   const powerName = () => (P.jobs[s.job][0] === 'INT' ? '마력' : '합공');
-  function syncAddress() {
+  function setMode(next) {
+    mode = Object.hasOwn(tabs, next) ? next : 'compare';
+    $('cubeTab').setAttribute('aria-pressed', mode === 'cube');
+    $('weaponTab').setAttribute('aria-pressed', mode !== 'cube');
     if (location.protocol !== 'file:')
       history.replaceState(
         null,
@@ -68,8 +70,7 @@ function createWorkshop(root, apply) {
       );
   }
   function changeMode(next) {
-    mode = next;
-    syncAddress();
+    setMode(next);
     render();
   }
   function update(ctx) {
@@ -92,6 +93,8 @@ function createWorkshop(root, apply) {
   }
   function render() {
     const open = mode !== 'compare';
+    root.querySelector('.wpHeader h2').textContent =
+      mode === 'cube' ? '큐브 시뮬레이터' : '무기 잠재 효율 계산기';
     root.querySelector('#wpStorage').hidden = open;
     root.querySelector('#wpComparison').hidden = open;
     panel.hidden = !open;
@@ -395,5 +398,5 @@ function createWorkshop(root, apply) {
         .querySelector(choose ? '[data-choose="' + choose + '"]' : '[data-tick="' + tick + '"]')
         ?.focus({ preventScroll: true });
   }
-  return { update, click, input, syncAddress };
+  return { update, click, input, setMode, render };
 }
