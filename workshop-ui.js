@@ -4,19 +4,34 @@ function createWorkshop(root, readProfile, openWeapon) {
     A = Abilities,
     S = ScrollSim,
     h = escapeHtml;
+  const items = {
+    miracle: { id: 5062000, name: '미라클 큐브' },
+    odd: { id: 2711000, name: '수상한 큐브' },
+    circulator: { id: 5062800, name: '미라클 서큘레이터' },
+    medal: { url: 'https://mapleplanet.io/uploads/cs/content-68038329-5e63-4cfc-b483-5f2a9838febf.png', name: '모험가의 명예의 훈장' },
+  };
   const tools = {
-    cube: ['큐브', '15부위 잠재 재설정과 기댓값'],
-    scroll: ['주문서', '무기 강화와 혼돈의 주문서'],
-    ability: ['어빌리티', '옵션 잠금과 명성치 계산'],
+    cube: ['큐브', '15부위 잠재 재설정과 기댓값', items.miracle],
+    scroll: ['주문서', '무기 강화와 혼돈의 주문서', S.scrollInfo('니플하임', 60)],
+    ability: ['어빌리티', '등업 비용과 서큘레이터', items.circulator],
   };
   const panel = root.querySelector('#wsPanel');
   const nav = root.querySelector('#wsNav');
   const sessions = new Map();
   let mode, s, x, profile, comparison, sessionKey, beforeLevel;
+  // 아이템 도감의 정적 썸네일만 연결한다. 그림을 불러올 수 없어도 이름과 조작은 유지한다.
+  const thumbnail = item => item === items.medal
+    ? `<span class="wsMedal" aria-hidden="true"><img class="wsIcon" src="${item.url}" referrerpolicy="no-referrer" alt="" title="${item.name}"></span>`
+    : item.id
+    ? `<img class="wsIcon" referrerpolicy="no-referrer" src="${S.icon(item.id)}" width="32" height="32" alt="" aria-hidden="true" title="${h(item.name)}">`
+    : '<svg class="wsEditIcon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 15 17 3 21 7 9 19 3 21Z M14 6 18 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  root.addEventListener('error', ({ target }) => {
+    if (target.matches?.('img.wsIcon')) target.hidden = true;
+  }, true);
   nav.innerHTML = Workshop.modes.map((key) => {
-    const [name, description] = tools[key];
+    const [name, description, item] = tools[key];
     return `<button type="button" data-mode="${key}" aria-label="${name}" aria-controls="wsPanel">
-      ${Artwork.sprite(key)}<span><b>${name}</b><small>${description}</small></span>
+      ${thumbnail(item)}<span><b>${name}</b><small>${description}</small></span>
       <svg aria-hidden="true"><use href="#i-right"/></svg></button>`;
   }).join('');
   nav.addEventListener('click', (ev) => {
@@ -48,21 +63,25 @@ function createWorkshop(root, readProfile, openWeapon) {
     `<label>${label}<input type="number" inputmode="${step === 1 ? 'numeric' : 'decimal'}" data-num="${key}" value="${x[key]}" required min="${min}" max="${max}" step="${step}" ${disabled ? 'disabled' : ''}></label>`;
   const priceField = (label, key = 'price') => {
     const fee = key === 'appraisal';
-    const value = fee ? x.appraisal ?? Workshop.appraisal(x.level) : x.price;
-    return `<label>${label}<input type="text" data-num="${key}" inputmode="numeric" autocomplete="off"
-      placeholder="${fee ? '레벨별 자동' : '단가 입력'}" value="${value || fee ? fmt(value) : ''}"></label>`;
+    const value = fee ? x.appraisal ?? Workshop.appraisal(x.level) : x[key];
+    const item = mode === 'ability' ? (key === 'honorPrice' ? items.medal : items.circulator)
+      : mode === 'cube' && !fee ? (x.suspicious ? items.odd : items.miracle) : null;
+    const caption = item ? `<span class="wsPriceLabel">${thumbnail(item)}<span>${label}</span></span>` : label;
+    return `<label>${caption}<input type="text" data-num="${key}" inputmode="numeric" autocomplete="off"
+      placeholder="${fee ? '레벨별 자동' : '단가 입력'}" value="${value || fee || (mode === 'ability' && value === 0) ? fmt(value) : ''}"></label>`;
   };
   function costLine() {
-    const ab = mode === 'ability', cost = Workshop.turnCost(x);
-    const honor = ab ? ' · 명성치 ' + fmt(AbilitySim.cost(x.grade, x).honor) : '';
-    return `1회 <b>${fmt(cost.total)} 메소</b>${honor}${cost.missing ? ' · ' + (ab ? '서큘' : '큐브') + '값 제외' : ''}
-      ${ab && x.circle ? `<p>재설정 ${fmt(cost.fee)} 메소 + 서큘레이터 1개</p>` : ''}`;
+    const c = Workshop.turnCost(x);
+    if (mode !== 'ability') return `1회 <b>${fmt(c.total)} 메소</b>${c.missing ? ' · 큐브값 제외' : ''}`;
+    const missing = [c.missingPacks && '명성치', c.missingCircles && '서큘'].filter(Boolean);
+    return `다음 1회 <b>${fmt(c.total)} 메소</b>${missing.length ? ' · ' + missing.join('·') + '값 제외' : ''}
+      <p>재설정비 ${fmt(c.fee)} · 명성치 ${fmt(c.honor)}${c.packs ? ' (훈장 ' + c.packs + '개 구매)' : ''}${c.circles ? ' · 서큘 1개' : ''}</p>`;
   }
   function editPrice(el, ev) {
     const edit = Workshop.priceEdit(el.value, el.selectionStart, ev);
     el.setCustomValidity(edit ? '' : '0~10,000,000,000 사이의 메소를 입력하세요.');
     if (!edit) return;
-    x[el.dataset.num] = el.dataset.num === 'appraisal' && !el.value.trim() ? null : edit.value;
+    x[el.dataset.num] = (el.dataset.num === 'appraisal' || mode === 'ability') && !el.value.trim() ? null : edit.value;
     el.value = edit.formatted;
     el.setSelectionRange(edit.pos, edit.pos);
   }
@@ -141,7 +160,9 @@ function createWorkshop(root, readProfile, openWeapon) {
    <section class="wpBox wsResults"><h3>${mode === 'scroll' ? '강화 결과' : x.pick ? '재설정 결과' : '현재 설정'}</h3>
    <div id="wsResult" aria-live="polite"></div>
    </section></div>
-   <p class="wpNote wsFoot">새로고침하면 연습 기록이 사라져요. ${mode === 'scroll' ? '' : `<a href="https://mapleplanet.io/guide/probability" target="_blank" rel="noopener">공식 확률표</a>`}</p>`;
+   <p class="wpNote wsFoot">새로고침하면 연습 기록이 사라져요. <a href="https://maplestory.io/" target="_blank" rel="noopener noreferrer">아이템 이미지 · MapleStory.io</a>
+     ${mode === 'ability' ? '<a href="https://mapleplanet.io/news/updates/779" target="_blank" rel="noopener noreferrer">명성치·서큘 비용표</a>' : ''}
+     ${mode === 'scroll' ? '' : '<a href="https://mapleplanet.io/guide/probability" target="_blank" rel="noopener">공식 확률표</a>'}</p>`;
     result();
   }
   function probability(p) {
@@ -284,6 +305,47 @@ function createWorkshop(root, readProfile, openWeapon) {
     if (!Object.hasOwn(goals, x.goal)) x.goal = '';
     return select('goal', '자동 중단 조건', goals, x.goal);
   }
+  function promotionSettings() {
+    if (x.circle) return '<div class="wsHit">레전드리 고정 · 매회 미라클 서큘레이터 1개 사용</div>';
+    if (x.fixed) return '<p class="wpNote">등급 고정을 풀면 등업을 시도할 수 있어요.</p>';
+    const higher = AbilitySim.order.slice(AbilitySim.order.indexOf(x.grade) + 1);
+    if (!higher.includes(x.targetGrade)) x.targetGrade = 'L';
+    return `<section class="wsTarget" aria-label="어빌리티 등업">
+      <div class="wpRow"><h4>등업</h4>
+      <select data-choose="targetGrade" aria-label="목표 등급">${higher.map(g =>
+        `<option value="${g}" ${g === x.targetGrade ? 'selected' : ''}>${A.grades[g]}</option>`).join('')}</select></div>
+      <div id="wsForecast" role="status"></div>
+      ${btn('promote', A.grades[x.targetGrade] + '까지 돌리기', false, 'wsPrimary')}
+      <p>목표 등급에서 멈춰요. 레전드리 도달 후 재설정부터 서큘을 사용해요.</p>
+    </section>`;
+  }
+  function promotionForecast(bad) {
+    const box = panel.querySelector('#wsForecast');
+    if (!box) return;
+    panel.querySelector('[data-do="promote"]').disabled = !!bad;
+    if (bad) { box.textContent = '단가를 확인하세요.'; return; }
+    const { count, fees, packs, honor } = AbilitySim.estimate(x.grade, x.targetGrade, x.honorLeft);
+    const amount = Math.round(fees + packs * (x.honorPrice ?? 0));
+    box.innerHTML = `<div class="wpRow"><span>${x.honorPrice == null ? '평균 재설정비' : '평균 등업 비용'}</span>
+      <strong>${fmt(amount)} 메소</strong></div>
+      <div class="wpRow"><span>예상 횟수</span><b>${fmt(count)}회</b></div>
+      <div class="wpRow"><span>평균 명성치 소모</span><b>${fmt(honor)}</b></div>
+      <p>등급 하락 포함 · ${x.honorPrice == null ? '명성치 구매가를 넣으면 총비용이 나와요.' :
+        '훈장 평균 ' + fmt(Math.round(packs * 100) / 100) + '개 + 재설정비 ' + fmt(Math.round(fees)) + ' 메소'}</p>`;
+  }
+  function abilitySummary() {
+    const p = x.promotion;
+    const skipped = [x.missingPacks && `훈장 ${fmt(x.missingPacks)}개`, x.missingCircles && `서큘 ${fmt(x.missingCircles)}개`].filter(Boolean);
+    return `${p ? `<div class="wsCost"><b>${A.grades[p.grade]} → ${A.grades[x.grade]} · ${fmt(p.count)}회</b>
+      <p>이번 등업 시도 ${fmt(p.meso)} 메소${p.missingPacks ? ' (훈장값 제외)' : ''} · 명성치 ${fmt(p.honor)} 사용</p>
+      ${x.grade !== p.targetGrade ? '<p>5만 회에서 멈췄어요. 같은 조건으로 이어서 돌릴 수 있어요.</p>' : ''}</div>` : ''}
+      <div class="wsMetrics">
+      ${metric('누적 사용',fmt(x.count) + '회')}${metric('누적 메소',fmt(x.meso))}
+      ${metric('재설정비',fmt(x.fees))}${metric('훈장 ' + fmt(x.packs) + '개 구매',fmt(x.honorCost))}
+      ${metric('사용 명성치',fmt(x.honor))}${metric('남은 명성치',fmt(x.honorLeft))}
+      ${x.circles ? metric('서큘 ' + fmt(x.circles) + '개',fmt(x.itemCost)) : ''}</div>
+      ${skipped.length ? `<p class="wpNote">단가를 입력하지 않은 ${skipped.join(', ')} 비용은 제외했어요.</p>` : ''}`;
+  }
   function rollOptions() {
     const ab = mode === 'ability',
       locked = x.locks?.filter(Boolean).length || 0;
@@ -298,10 +360,13 @@ function createWorkshop(root, readProfile, openWeapon) {
     const up = x.grade !== 'U';
     let settings;
     if (ab) {
-      settings = `${grade}<div class="wsChecks">${check('fixed', '등급 고정', x.fixed || x.circle, !eligible || x.circle || locked > 0)}${check('circle', '미라클 서큘레이터', x.circle, x.grade !== 'L')}</div>
+      settings = `${grade}
+      <div class="wsTwo">${priceField('명성치 5,000당 (메소)', 'honorPrice')}${priceField('서큘 1개 (메소)')}</div>
+      <p class="wpNote">명성치가 부족하면 5,000씩 구매하고 남은 양은 다음 회차에 써요.</p>
+      ${x.grade === 'U' ? `<div class="wsChecks">${check('fixed', '유니크 등급 고정', x.fixed, locked > 0)}</div>` : ''}
+      ${promotionSettings()}
       ${x.ability.some((o) => o.id) ? `<h4>마지막 결과 · 잠금 선택</h4><div class="wsLines">${x.ability.map((o, i) => line(o, check(String(i), '잠금', x.locks[i], !o.id || !(x.fixed || x.circle) || (!x.locks[i] && locked >= 2)))).join('')}</div>` : ''}
-      <p class="wpNote">${!eligible ? '유니크부터 등급과 옵션을 잠글 수 있어요.' : !x.fixed && !x.circle ? '등급 고정을 풀면 등급이 하락할 수 있어요.' : '등급 고정 중 · 최대 두 줄 잠금'}</p>
-      ${x.circle ? priceField('서큘레이터 1개 가격 (메소)') : ''}
+      ${eligible && x.fixed ? '<p class="wpNote">옵션을 최대 두 줄까지 잠글 수 있어요.</p>' : ''}
       <div class="wsCost" id="wsTurnCost"></div>`;
     } else {
       settings = `<div class="wsTwo">${select('slot', '장비 부위', Object.fromEntries(CubeSim.slots.map(slot => [slot, slot])), x.slot)}${num('level', '장비 레벨', 1, 300, !!x.count)}</div>
@@ -328,12 +393,16 @@ function createWorkshop(root, readProfile, openWeapon) {
   }
   function rollResult() {
     const ab = mode === 'ability';
-    const summary = `<div class="wsMetrics">${metric('사용 횟수', fmt(x.count) + '회')}${costMetric(x.meso, x.unpriced)}${metric(ab ? '재설정비' : '감정비', fmt(x.fees))}${!ab || x.circles ? metric(ab ? '서큘레이터값' : '큐브값', fmt(x.itemCost)) : ''}${ab ? metric('명성치', fmt(x.honor)) + metric('서큘레이터', fmt(x.circles) + '개') : ''}</div>`;
+    const summary = ab ? abilitySummary() : `<div class="wsMetrics">
+      ${metric('사용 횟수',fmt(x.count) + '회')}${costMetric(x.meso, x.unpriced)}
+      ${metric('감정비',fmt(x.fees))}${metric('큐브값',fmt(x.itemCost))}</div>`;
     const compatible = ab || (x.slot === '무기' && x.level === s.level);
     if (!x.pick)
       return `${compatible ? baseline() : ''}${drawRates()}${ab ? '<p class="wpNote">다음 1회 등급 확률 · 비용은 재설정 전 등급 기준</p>' : ''}`;
     const record = x.pick;
     const last = x.records.at(-1);
+    const usedItem = ab ? (record.cost.circles ? items.circulator : items.medal)
+      : items[record.item];
     const picks = x.records.slice(-3).reverse();
     const best = comparison?.compare.best(x.records);
     if (best && !picks.includes(best)) picks.unshift(best);
@@ -343,10 +412,10 @@ function createWorkshop(root, readProfile, openWeapon) {
           `<button data-do="pick${r.no}" aria-pressed="${record === r}"><span>${fmt(r.no)}회차${r === best ? ' · 최고' : ''}${r === last ? ' · 최근' : ''}</span><span>${r.rows.map(rowText).join(' / ')}</span>${comparison ? gain(comparison.compare(r.patch)) : ''}</button>`,
       )
       .join('');
-    return `<div class="wsRoll">${fmt(record.no)}회차 · ${ab ? '어빌리티' : x.slot + ' · ' + (record.item === 'odd' ? '수상한 큐브' : '미라클 큐브')}</div>
+    return `<div class="wsRoll">${thumbnail(usedItem)}<span>${fmt(record.no)}회차 · ${ab ? (record.cost.circles ? usedItem.name : '명성치 재설정') : x.slot + ' · ' + usedItem.name}</span></div>
     <div class="wsLines">${record.rows.map((o) => line(o)).join('')}</div>
     ${x.unavailable ? '<p class="wpNote">승급으로 목표 옵션이 나오지 않아 중단했어요.</p>' : ''}
-    ${x.stopped && record === last ? '<p class="wsHit">목표에 도달해 멈췄어요.</p>' : ''}
+    ${x.stopped && !x.promotion && record === last ? '<p class="wsHit">목표에 도달해 멈췄어요.</p>' : ''}
     ${summary}
     ${compatible ? `${baseline()}
     ${!ab && record.rows.some((o) => !o.id) ? '<p class="wpNote">비전투 옵션은 무기 잠재에서 빈 줄로 옮겨요.</p>' : ''}
@@ -357,13 +426,13 @@ function createWorkshop(root, readProfile, openWeapon) {
     <details class="wsMore"><summary>다음 1회 ${ab ? '등급' : '옵션'} 확률</summary>${drawRates()}</details>`;
   }
   function forgeScene() {
-    const id = S.product(x);
+    const id = S.product(x), item = S.scrollInfo(x.name, id);
     return `<div class="wsForge" data-scroll="${id}">
-      <button type="button" class="wsCast" data-do="once" aria-label="${S.label(id)} 1장 사용" title="${S.label(id)} 1장 사용">
-        ${Artwork.scroll(id)}<span>1장 사용</span>
+      <button type="button" class="wsCast" data-do="once" aria-label="${h(item.name)} 1장 사용" title="${h(item.name)} 1장 사용">
+        ${thumbnail(item)}<span>1장 사용</span>
       </button>
       <svg aria-hidden="true"><use href="#i-right"/></svg>
-      <div class="wsStage" role="status"></div>
+      <div class="wsOutcome"><div class="wsReference">${thumbnail(S.equipmentInfo(x.name))}</div><div class="wsStage" role="status"></div></div>
     </div>`;
   }
   let playback;
@@ -375,7 +444,6 @@ function createWorkshop(root, readProfile, openWeapon) {
     const index = moving ? start : x.history.length - 1;
     const event = x.history[index];
     const kind = S.outcome(event);
-    const weapon = Artwork.sprite(x.sprite);
     const label = !event ? '강화 대기' : kind === 'break' ? '장비 파괴' : kind === 'miss' ?
       '강화 실패' : '성공 · ' + powerName() + ' ' + signed(event.power);
     const trail = Array.from({length: 12}, (_, i) => {
@@ -386,7 +454,7 @@ function createWorkshop(root, readProfile, openWeapon) {
     const more = index + 1 < x.history.length;
     stage.dataset.effect = kind;
     stage.innerHTML = `<div class="wsImpact${moving ? ' isPlaying' : ''}" aria-hidden="true">
-      <div class="wsAura"></div><div class="wsCore">${weapon}</div>
+      <div class="wsAura"></div>
       ${moving ? `<div class="wsDust">${trail}</div>` : ''}
       </div><b>${label}</b><small>${index + 1} / ${x.slots}장</small>`;
     if (more) playback = setTimeout(() => {
@@ -410,7 +478,7 @@ function createWorkshop(root, readProfile, openWeapon) {
       used = !!x.history.length;
     const ammo = x.ammoName, accessory = x.name === 'accessory';
     return `<div class="wsForm">
-    ${select('weapon', '강화 장비', S.names, x.name)}
+    <div class="wsEquipment"><div class="wsItemImage">${thumbnail(S.equipmentInfo(x.name))}</div>${select('weapon', '강화 장비', S.names, x.name)}</div>
     ${accessory ? `<div class="wsTwo">${select('attackName','공격 옵션',{공격력:'공격력',마력:'마력'},x.attackName,used)}
       ${select('statName','스탯',{STR:'STR',DEX:'DEX',INT:'INT',LUK:'LUK'},x.statName,used)}</div>
       <p class="wpNote">카혼목 예시예요. 비교할 두 옵션만 입력하세요.</p>` : ''}
@@ -419,14 +487,14 @@ function createWorkshop(root, readProfile, openWeapon) {
     <div class="wsTwo">${num('slots', '강화 가능 횟수', 1, 30, used)}${num('target', '목표 ' + p, 1, 99999, false, 'any')}</div>
     ${!accessory ? `<div class="wsPresets" role="group" aria-label="주문서 선택">
       ${[...S.presets, 'chaos', 'custom'].map((v) => {
-        const id = String(v);
-        return `<button type="button" data-do="preset-${id}" aria-pressed="${id === S.product(x)}" title="${S.label(id)}">${Artwork.scroll(id)}<span>${id === 'chaos' ? '혼줌 60%' : S.label(id)}</span></button>`;
+        const id = String(v), item = S.scrollInfo(x.name, id);
+        return `<button type="button" data-do="preset-${id}" aria-pressed="${id === S.product(x)}" title="${h(item.name)}">${thumbnail(item)}<span>${id === 'chaos' ? '혼줌 60%' : S.label(id)}</span></button>`;
       }).join('')}
     </div>` : ''}
     ${x.chaos ? `<div class="wsCost wsChaos"><b>혼돈의 주문서 60%</b><p>성공하면 각 수치가 −5~+5만큼 바뀌어요. 0인 옵션은 그대로예요.</p></div>`
       : x.custom ? `<div class="wsTwo">${num('chance', '성공률 (%)', 0, 100, false, 'any')}${num('breakRate', '실패 시 파괴율 (%)', 0, 100, false, 'any')}
     ${num('power', (stat === 'INT' ? '마력' : '공격력') + ' 증가', 0, 999)}${num('stat', stat + ' 증가', 0, 999)}</div>`
-      : `<div class="wsCost">${stat === 'INT' ? '마력' : '공격력'} +${x.power}${x.stat ? ' · ' + stat + ' +' + x.stat : ''}${x.breakRate ? ' · 실패 시 파괴율 ' + x.breakRate + '%' : ''}</div>`}
+      : `<div class="wsCost"><b>${h(S.scrollInfo(x.name, S.product(x)).name)}</b><p>${stat === 'INT' ? '마력' : '공격력'} +${x.power}${x.stat ? ' · ' + stat + ' +' + x.stat : ''}${x.breakRate ? ' · 실패 시 파괴율 ' + x.breakRate + '%' : ''}</p></div>`}
     ${priceField('주문서 1장 가격 (메소)')}
     <div class="wsActions wsCasting">${forgeScene()}${btn('all', '남은 횟수 모두 사용')}</div>
     <span class="wpNote" id="wsWarn" role="alert"></span></div>`;
@@ -471,8 +539,9 @@ function createWorkshop(root, readProfile, openWeapon) {
     const scroll = mode === 'scroll';
     if (scroll) showScroll();
     else panel.querySelector('#wsTurnCost').innerHTML = bad ? '' : costLine();
+    if (mode === 'ability') promotionForecast(bad);
     panel.querySelector('#wsWarn').textContent = bad
-      ? ['price', 'appraisal'].includes(bad.dataset.num)
+      ? ['price', 'appraisal', 'honorPrice'].includes(bad.dataset.num)
         ? bad.validationMessage
         : '입력 범위를 확인하세요. ' + bad.min + ' ~ ' + bad.max
       : '';
@@ -531,7 +600,9 @@ function createWorkshop(root, readProfile, openWeapon) {
     if (action === 'retry') return updateSession({ ...x, history: [], destroyed: false });
     if (action === 'reset') {
       comparison = null;
-      return updateSession(Workshop.start(mode, s, undefined, lastItem.get(mode)));
+      const next = Workshop.start(mode, s, x.startGrade, lastItem.get(mode));
+      if (mode === 'ability') Object.assign(next, { price: x.price, honorPrice: x.honorPrice, targetGrade: x.targetGrade });
+      return updateSession(next);
     }
     if (action === 'apply') {
       if (mode === 'cube' && (x.slot !== '무기' || x.level !== s.level)) return;
@@ -550,6 +621,12 @@ function createWorkshop(root, readProfile, openWeapon) {
       return;
     }
     if (mode === 'scroll') return castScroll(action === 'all');
+    if (action === 'promote') {
+      Workshop.promote(x);
+      render();
+      panel.querySelector('.wsRoll').scrollIntoView({ block: 'nearest' });
+      return;
+    }
     Workshop.run(x, Number(action));
     render();
     panel.querySelector('[data-do="' + action + '"]')?.focus({ preventScroll: true });
@@ -564,7 +641,7 @@ function createWorkshop(root, readProfile, openWeapon) {
         result();
         return;
       }
-      if (key === 'price' || key === 'appraisal') {
+      if (key === 'price' || key === 'appraisal' || key === 'honorPrice') {
         editPrice(el, ev);
         result();
         return;
@@ -597,6 +674,7 @@ function createWorkshop(root, readProfile, openWeapon) {
       const next = Workshop.start(mode, s, v, x.slot);
       next.goal = x.goal;
       next.price = x.price;
+      if (mode === 'ability') Object.assign(next, { honorPrice: x.honorPrice, targetGrade: x.targetGrade });
       if (mode === 'cube') Object.assign(next, { criteria: x.criteria, level: x.level, appraisal: x.appraisal, prices: x.prices, suspicious: x.suspicious });
       return updateSession(next);
     }
@@ -617,7 +695,8 @@ function createWorkshop(root, readProfile, openWeapon) {
       x.stopped = false;
       x.unavailable = false;
     }
-    if (tick === 'circle' || tick === 'fixed') {
+    if (choose === 'targetGrade') x.targetGrade = v;
+    if (tick === 'fixed') {
       x[tick] = el.checked;
       if (x.locks.some(Boolean)) x.fixed = true;
     } else if (tick) x.locks[Number(tick)] = el.checked;

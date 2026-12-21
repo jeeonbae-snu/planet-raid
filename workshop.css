@@ -54,9 +54,9 @@
   border-color: var(--accent);
   background-color: var(--tint);
 }
-#wsNav .sprite { width: 24px; height: 24px }
+#wsNav .wsIcon { width: 24px; height: 24px }
 #wsNav small,
-#wsNav svg:not(.sprite) { display: none }
+#wsNav svg { display: none }
 .wsHome #wsNav button {
   min-height: 210px;
   display: grid;
@@ -69,13 +69,13 @@
   white-space: normal;
   text-align: left;
 }
-.wsHome #wsNav .sprite {
+.wsHome #wsNav .wsIcon {
   grid-column: 1/-1;
   width: 56px;
   height: 56px;
   filter: drop-shadow(0 5px 4px #07081155);
 }
-.wsHome #wsNav svg:not(.sprite) { display: block; color: var(--accent) }
+.wsHome #wsNav svg { display: block; color: var(--accent) }
 .wsHome #wsNav b { font-size: 1.25rem }
 .wsHome #wsNav small {
   display: block;
@@ -99,7 +99,30 @@
   display: flex; gap: 6px; align-items: center; justify-content: center;
   padding: 7px 2px; min-height: 48px; white-space: nowrap; line-height: 1.2; font-size: .9rem;
 }
-.wsPresets .sprite { width: 28px; height: 28px; flex: none; filter: drop-shadow(0 2px 1px #0006) }
+.wsPriceLabel, .wsRoll { display: flex; align-items: center; gap: 7px; word-break: keep-all }
+.wsPriceLabel .wsIcon, .wsRoll .wsIcon { flex: none; width: 28px; height: 28px }
+.wsMedal {
+  position: relative; overflow: hidden; width: 28px; height: 28px; border-radius: 4px; flex: none;
+}
+.wsMedal img.wsIcon {
+  position: absolute; top: -25px; left: -6px; width: 124px; height: auto;
+  max-width: none; image-rendering: auto;
+}
+.wsTwo:has(.wsPriceLabel) { align-items: end }
+.wsTwo .wsPriceLabel { min-height: 28px; line-height: 1.25 }
+.wsFoot a { margin-left: 5px }
+@media(max-width:480px) {
+  .wsPriceLabel { font-size: .86rem; gap: 4px }
+}
+.wsIcon { object-fit: contain; image-rendering: pixelated }
+.wsIcon[hidden] { display: none }
+.wsEquipment { display: grid; grid-template-columns: 62px minmax(0,1fr); gap: 12px; align-items: end }
+.wsItemImage {
+  display: grid; place-items: center; height: 62px; background: #101421;
+  border-radius: 12px; border: 1px solid var(--border);
+}
+.wsItemImage .wsIcon { width: 48px; height: 48px }
+.wsPresets :is(.wsIcon,.wsEditIcon) { width: 28px; height: 28px; flex: none; filter: drop-shadow(0 2px 1px #0006) }
 #simPage #wsPanel [data-do="preset-chaos"][aria-pressed="true"],
 #simPage #wsPanel .wsForge[data-scroll="chaos"] .wsCast {
   color: #ecd7ff; background: linear-gradient(#483056,#30243f); border-color: #be8dfa;
@@ -120,18 +143,18 @@
     min-height: 112px;
     padding: 18px;
   }
-  .wsHome #wsNav .sprite { grid-column:auto; width:48px; height:48px }
+  .wsHome #wsNav .wsIcon { grid-column:auto; width:48px; height:48px }
 }
 @media (max-width: 560px) {
   #wsNav { gap: 6px; margin: 14px 0 }
   #wsNav button { min-height: 48px; gap: 6px; padding-inline: 2px; font-size: .92rem }
-  #wsNav .sprite { width: 20px; height: 20px }
+  #wsNav .wsIcon { width: 20px; height: 20px }
   .wsHome #wsNav { gap: 12px }
   .wsHome #wsNav small { font-size: .88rem }
 }
 @media (max-width: 365px) {
   .wsHome #wsNav button { padding: 14px; gap: 10px }
-  .wsHome #wsNav .sprite { width: 36px; height: 36px }
+  .wsHome #wsNav .wsIcon { width: 36px; height: 36px }
   #simPage:not(.wsHome) #wsNav button { flex-direction: column; gap: 3px; padding-block: 6px }
 }
 .wsHead {
@@ -584,9 +607,14 @@
   gap: 10px;
   touch-action: manipulation;
 }
-.wsCast .sprite { width: 48px; height: 48px; filter: drop-shadow(0 4px 3px #180e16ba) }
+.wsCast :is(.wsIcon,.wsEditIcon) { width: 48px; height: 48px; filter: drop-shadow(0 4px 3px #180e16ba) }
 #simPage #wsPanel .wsCast:enabled:hover { border-color: #ffcf85; background: #50392b }
-.wsCast:enabled:active .sprite { transform: translateY(3px) scale(.93) }
+.wsOutcome { position: relative }
+.wsReference {
+  position: absolute; top: 18px; left: calc(50% - 32px); z-index: 1;
+  width: 64px; height: 64px; pointer-events: none;
+}
+.wsReference .wsIcon { width: 100%; height: 100% }
 .wsStage {
   --glow: #8fbdfe;
   position: relative;
@@ -607,8 +635,7 @@
 .wsStage b { line-height: 1.25; font-size: .95rem; z-index: 2; text-shadow: 0 2px 2px #09091f }
 .wsStage small { color: var(--light); z-index: 2 }
 .wsImpact { position: absolute; top: 40%; left: 50%; width: 0; height: 0 }
-.wsCore, .wsAura { position: absolute; inset: -26px; }
-.wsCore .sprite { width: 52px; height: 52px; filter: drop-shadow(0 3px 4px #020b21) }
+.wsAura { position: absolute; inset: -26px; }
 .wsAura {
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--glow), transparent);
@@ -616,12 +643,12 @@
   transform: scale(1.7);
 }
 .wsDust i {
+  z-index: 2;
   position: absolute; top: -5px; left: -5px;
   width: 10px; height: 10px; background: var(--glow);
   opacity: 0;
 }
 .wsDust i:nth-child(odd) { background: #fffce1 }
-[data-effect=break] .wsCore { opacity: 0 }
 [data-effect=break] .wsAura::after {
   content: ''; position: absolute; inset: 9px;
   background: #ff7186;
@@ -639,16 +666,13 @@
 @media (prefers-reduced-motion: no-preference) {
   .wsImpact.isPlaying + b { animation: wsStamp .54s steps(10) both }
   .isPlaying .wsAura { animation: wsPulse .58s steps(14) both }
-  [data-effect=hit] .isPlaying .wsCore { animation: wsLift .6s steps(14) both }
   [data-effect=hit] .isPlaying .wsAura::before {
     content: ''; position: absolute; inset: 0;
     border-radius: 50%; border: 2px solid #fff9a0;
     box-shadow: 0 0 6px #fe9, inset 0 0 7px #fe9;
   }
   [data-effect=hit] .wsDust i { animation: wsSpark .56s steps(12) var(--lag) both }
-  [data-effect=miss] .isPlaying .wsCore { animation: wsShake .5s steps(9) both }
   [data-effect=miss] .wsDust i { animation: wsSmoke .65s steps(12) var(--lag) both }
-  [data-effect=break] .isPlaying .wsCore { animation: wsCrack .36s steps(8) both }
   [data-effect=break] .wsDust i { animation: wsShard .57s cubic-bezier(.19,.63,.54,1) calc(.1s + var(--lag)) both }
 }
 @keyframes wsStamp {
@@ -661,12 +685,6 @@
   30% { transform: scale(1.4); opacity: .98 }
   90%,100% { transform: scale(2.2); opacity: .24 }
 }
-@keyframes wsLift {
-  0% { transform: scale(1) }
-  18% { transform: scale(.84) }
-  44% { filter: brightness(2.2); transform: translateY(-7px) scale(1.14) }
-  100% { transform: none }
-}
 @keyframes wsSpark {
   0% { transform: scale(.35); opacity: 0 }
   34% { transform: translate(calc(var(--dx)*.6), calc(var(--dy)*.6)) scale(1.4); opacity: 1 }
@@ -676,14 +694,6 @@
   0% { opacity: 0; transform: translateX(calc(var(--dx)*.25)) }
   24% { opacity: .95 }
   100% { opacity: 0; transform: translate(var(--dx),calc(-46px + var(--dy)*.4)) scale(1.7) }
-}
-@keyframes wsShake {
-  25%,55% { transform: translateX(-6px) rotate(-7deg); filter: grayscale(1) }
-  40%,70% { transform: translateX(6px) rotate(7deg) }
-}
-@keyframes wsCrack {
-  0%,38% { opacity: 1; filter: brightness(1.7) }
-  100% { opacity: 0; transform: rotate(38deg) scale(.4) }
 }
 @keyframes wsShard {
   0% { transform: none; opacity: 1 }

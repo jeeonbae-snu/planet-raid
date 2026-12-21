@@ -33,11 +33,13 @@ const Workshop = (() => {
     for (let i = 1; i < 3; i++) if (!A.following[g].includes(lines[i].grade)) lines[i] = empty(g)[i];
     return {
       ...x,
-      grade: g,
+      grade: g, startGrade: g,
       ability: lines,
-      fixed: ['U', 'L'].includes(g),
+      fixed: g === 'L',
+      price: null, honorPrice: null, packs: 0, honorCost: 0, honorLeft: 0,
+      missingPacks: 0, missingCircles: 0, targetGrade: 'L',
       locks: [false, false, false],
-      circle: false,
+      circle: g === 'L',
     };
   }
   // 120제까지는 상급 돋보기로 감정 가능. 다른 가격으로 구입하면 직접 입력한다.
@@ -45,10 +47,18 @@ const Workshop = (() => {
     return level <= 30 ? 4000 : level <= 70 ? 16000 : level <= 120 ? 64000 : 256000;
   }
   function turnCost(x, paid) {
-    const abilityRoll = !!x.ability;
-    const fee = abilityRoll ? (paid ?? ability.cost(x.grade, x)).meso : (x.appraisal ?? appraisal(x.level));
-    const item = !abilityRoll || x.circle ? x.price : 0;
-    return { fee, item, total: fee + item, missing: (!abilityRoll || x.circle) && !item };
+    if (!x.ability) {
+      const fee = x.appraisal ?? appraisal(x.level);
+      return { fee, item: x.price, total: fee + x.price, missing: !x.price };
+    }
+    const { honor, meso: fee, circles } = paid ?? ability.cost(x.grade, x);
+    const packs = Math.max(0, Math.ceil((honor - x.honorLeft) / ability.pack));
+    const bought = packs * (x.honorPrice ?? 0);
+    const item = circles * (x.price ?? 0);
+    const missingPacks = x.honorPrice === null ? packs : 0;
+    const missingCircles = x.price === null ? circles : 0;
+    return { honor, fee, item, circles, packs, bought, missingPacks, missingCircles,
+      total: fee + item + bought, missing: !!(missingPacks || missingCircles) };
   }
   function parsePrice(text) {
     const input = text.trim();
@@ -113,25 +123,38 @@ const Workshop = (() => {
     const labels = cube.available(x);
     return key === 'two' ? !!(labels.ignore || labels.boss) : Object.hasOwn(labels, key);
   }
-  function run(x, n, rng = Math.random) {
-    if (!Number.isInteger(n) || n < 1 || n > 1000 || !supportsGoal(x, x.goal))
+  function run(x, n, rng = Math.random, targetGrade = '') {
+    const goal = targetGrade ? '' : x.goal;
+    if (targetGrade && (!x.ability || !supportsGoal(x, 'up') ||
+        ability.order.indexOf(targetGrade) <= ability.order.indexOf(x.grade)))
+      throw RangeError('현재 등급보다 높은 목표를 선택하세요.');
+    if (!Number.isInteger(n) || n < 1 || n > 1000 || !supportsGoal(x, goal))
       throw RangeError('횟수와 목표를 확인하세요.');
     const { ability: lines } = x;
-    const matches = x.goal === 'target' ? cube.matcher(x.criteria) : null;
+    const matches = goal === 'target' ? cube.matcher(x.criteria) : null;
+    const startGrade = x.grade;
     const roll = lines ? null : cube.create(x.level, x.suspicious, x.slot);
     x.stopped = false;
+    x.promotion = null;
     x.unavailable = false;
     for (let i = 0; i < n; i++) {
       const before = x.grade;
       let rec, cost;
       if (lines) {
+        // 1회 비용과 추첨은 재설정 직전 등급을 기준으로 한다.
+        x.circle = before === 'L';
+        if (x.circle) x.fixed = true;
         const r = ability.roll(x.ability, x, rng);
+        cost = turnCost(x, r.paid);
         x.ability = r.ability;
         x.locks = r.locks;
         x.grade = x.ability[0].grade;
-        cost = turnCost(x, r.paid);
-        for (const key of ['honor', 'circles']) x[key] += r.paid[key];
-        rec = { patch: { ability: x.ability }, rows: x.ability };
+        x.circle = x.grade === 'L';
+        if (x.circle) x.fixed = true;
+        for (const key of ['honor', 'circles', 'packs', 'missingPacks', 'missingCircles']) x[key] += cost[key];
+        x.honorCost += cost.bought;
+        x.honorLeft += cost.packs * ability.pack - cost.honor;
+        rec = { patch: { ability: x.ability }, rows: x.ability, before, cost };
       } else {
         const r = roll(x.grade, rng);
         x.grade = r.grade;
@@ -149,21 +172,32 @@ const Workshop = (() => {
       x.records.push(rec);
       x.pick = rec;
       if (
-        matches ? matches(rec.rows) : x.goal === 'up'
-          ? ['R', 'E', 'U', 'L'].indexOf(x.grade) > ['R', 'E', 'U', 'L'].indexOf(before)
-          : x.goal === 'two'
+        targetGrade ? x.grade === targetGrade : matches ? matches(rec.rows) : goal === 'up'
+          ? ability.order.indexOf(x.grade) > ability.order.indexOf(startGrade)
+          : goal === 'two'
             ? rec.rows.filter((o) => ['boss', 'ignore'].includes(o.key)).length >= 2
-            : x.goal && rec.rows.some((o, j) => (lines ? o.id === x.goal && !x.locks[j] : o.key === x.goal))
+            : goal && rec.rows.some((o, j) => (lines ? o.id === goal && !x.locks[j] : o.key === goal))
       ) {
         x.stopped = true;
         break;
       }
-      if (before !== x.grade && !supportsGoal(x, x.goal)) {
+      if (before !== x.grade && !supportsGoal(x, goal)) {
         x.unavailable = true;
         break;
       }
     }
     x.records = x.records.slice(-1000);
+  }
+  function promote(x, rng = Math.random) {
+    const { grade, targetGrade, count, honor, meso, packs, missingPacks } = x;
+    if (!targetGrade) throw RangeError('목표 등급을 선택하세요.');
+    // 긴 불운에도 화면이 멈추지 않도록 한 번에 5만 회까지만 돌린다. 결과는 이어진다.
+    do {
+      run(x, 1000, rng, targetGrade);
+    } while (!x.stopped && x.count - count < 50000);
+    x.promotion = { grade, targetGrade, count: x.count - count, honor: x.honor - honor,
+      meso: x.meso - meso, packs: x.packs - packs, missingPacks: x.missingPacks - missingPacks };
+    if (x.stopped) x.targetGrade = 'L';
   }
   function compare(spec, defense) {
     const byGrade = {};
@@ -188,6 +222,6 @@ const Workshop = (() => {
       records.reduce((best, r) => (!best || result(r.patch) >= result(best.patch) ? r : best), null);
     return gain;
   }
-  return { modes, route, start, run, appraisal, turnCost, compare, supportsGoal, parsePrice, priceEdit, switchItem, setLevel };
+  return { modes, route, start, run, promote, appraisal, turnCost, compare, supportsGoal, parsePrice, priceEdit, switchItem, setLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Workshop;

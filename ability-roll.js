@@ -128,6 +128,49 @@ const AbilitySim = (() => {
     ];
     return { ability: sorted, locks: sorted.map((o) => !!locks[drawn.indexOf(o)]), paid };
   }
-  return { roll, cost, pools, change };
+  // 모험가의 명예의 훈장은 한 번에 명성치 5,000을 충전한다.
+  const pack = 5000;
+  const step = 100;
+  const balances = pack / step;
+  const estimates = new Map();
+  // 상태 = 현재 등급 × 남은 명성치. 목표 등급에 닿으면 그 뒤의 비용은 0이다.
+  // E = 한 회 소모량 + 상승·유지·하락 후의 E를 동시에 풀어 회수와 실제 구매량을 구한다.
+  function buildEstimate(target) {
+    const n = order.indexOf(target) * balances;
+    const rows = Array.from({ length: n }, (_, i) => {
+      const grade = order[Math.floor(i / balances)], balance = i % balances * step;
+      const [up, down] = change[grade];
+      const paid = cost(grade);
+      const packs = Math.max(0, Math.ceil((paid.honor - balance) / pack));
+      const left = balance + packs * pack - paid.honor;
+      const stay = i - i % balances + left / step;
+      const row = new Float64Array(n + 4);
+      row[i] = 1;
+      row[stay] -= 1 - up - down;
+      if (down) row[stay - balances] -= down;
+      if (stay + balances < n) row[stay + balances] -= up;
+      row.set([1, paid.honor, paid.meso, packs], n);
+      return row;
+    });
+    // 목표당 최대 150개 상태. 단가나 시작 등급을 바꿔도 다시 풀지 않는다.
+    for (let i = 0; i < n; i++) {
+      const pivot = rows[i], divisor = pivot[i];
+      for (let k = i; k < pivot.length; k++) pivot[k] /= divisor;
+      for (let j = 0; j < n; j++) {
+        const row = rows[j], factor = row[i];
+        if (i === j || !factor) continue;
+        for (let k = i; k < row.length; k++) row[k] -= factor * pivot[k];
+      }
+    }
+    return rows.map(row => ({ count: row[n], honor: row[n+1], fees: row[n+2], packs: row[n+3] }));
+  }
+  function estimate(grade, target, left = 0) {
+    if (!order.includes(grade) || order.indexOf(target) <= order.indexOf(grade) ||
+        !Number.isInteger(left) || left < 0 || left >= pack || left % step)
+      throw RangeError('등업 목표와 남은 명성치를 확인하세요.');
+    if (!estimates.has(target)) estimates.set(target, buildEstimate(target));
+    return { ...estimates.get(target)[order.indexOf(grade) * balances + left / step] };
+  }
+  return { roll, cost, pools, change, pack, order, estimate };
 })();
 if (typeof module !== 'undefined') module.exports = AbilitySim;
