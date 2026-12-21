@@ -87,7 +87,7 @@ function showPicker(container, fresh = false) {
               '" aria-label="' +
               job +
               '">' +
-              jobBadge(job) +
+              Artwork.gear(job) +
               jobName(job) +
               '</button>',
           )
@@ -180,6 +180,12 @@ function drawHero(now = Date.now()) {
   nextRaid = S.target(db, now);
   const event = nextRaid;
   $('remaining').hidden = !event;
+  const cast = $('heroCast');
+  const face = event ? BOSSES[event.boss].icon : '';
+  if (cast.dataset.boss !== face) {
+    cast.dataset.boss = face;
+    cast.innerHTML = Artwork.scene(face);
+  }
   if (!event) {
     if (!hasSchedules() && !myJobs().length) {
       $('status').textContent = '메이플 플래닛';
@@ -343,6 +349,7 @@ function eventHtml(e, isList, style = '', size = '') {
     '" title="' +
     awardLabel +
     '">' +
+    Artwork.picture('coin') +
     icon('coin') +
     '</button>' +
     '<button class="tick" data-clear="' +

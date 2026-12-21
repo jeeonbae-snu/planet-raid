@@ -42,6 +42,26 @@ h1 {
   letter-spacing: -0.04em;
   gap: 9px;
 }
+h1 img {
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 2px 6px #ff721338);
+}
+.mapleTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mapleTitle img {
+  width: 48px;
+  height: 52px;
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 2px #04041170);
+}
+@media (max-width: 620px) {
+  .mapleTitle { gap: 8px; }
+  .mapleTitle img { width: 34px; height: 40px; }
+}
 h1 span {
   border-left: 1px solid #383949;
   color: var(--dim);
@@ -210,6 +230,39 @@ main {
   box-shadow: inset 0 0 0 1px #b6bafa24;
   border-radius: inherit;
 }
+#heroCast {
+  position: absolute;
+  pointer-events: none;
+  display: flex;
+  align-items: end;
+  right: clamp(20px, 6%, 90px);
+  bottom: 8%;
+  height: 80%;
+  gap: 7px;
+  filter: drop-shadow(0 4px 0 #100c2659) drop-shadow(0 4px 8px #13112875);
+}
+#heroCast img { width: auto; height: 100%; }
+#heroCast[data-boss=""] img:nth-child(1) { height: 26%; }
+#heroCast[data-boss=""] img:nth-child(2) { height: 90%; }
+#heroCast[data-boss=""] img:nth-child(3) { height: 60%; }
+#heroCast[data-boss=""] img:nth-child(4) { height: 41%; }
+#heroCast:not([data-boss=""]) img { max-width: 165px; object-position: center bottom; }
+@media (max-width: 950px) {
+  #heroCast { right: 4%; height: 70%; }
+  #heroCast:not([data-boss=""]) img { max-width: 108px; }
+}
+@media (max-width: 720px) {
+  #heroCast { height: 58%; bottom: 6%; gap: 3px; }
+  #heroCast[data-boss=""] img:nth-child(-n+2) { display: none; }
+  #heroCast:not([data-boss=""]) img { max-width: 22vw; }
+}
+@media (max-width: 410px) {
+  #heroCast { height: 48%; }
+  #heroCast[data-boss=""] img:nth-child(4) { display: none; }
+}
+@media (max-width: 359px) {
+  #heroCast { display: none; }
+}
 .upcoming {
   min-width: 235px;
 }
@@ -234,10 +287,51 @@ main {
   line-height: 1.25;
   margin: 9px 0 7px;
 }
+.mapleImage {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  flex: none;
+}
 .sprite {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
   width: 26px;
   height: 26px;
-  flex: none;
+  overflow: hidden;
+  border-radius: 32%;
+  background: radial-gradient(circle at 50% 70%, var(--glow, #51437c), #151423);
+  box-shadow: 0 2px 4px #070a1738;
+  pointer-events: none;
+}
+.sprite::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffffff30;
+}
+/* 원본 비율을 유지한 채 보스의 눈을 중심으로 자른다. */
+.sprite img {
+  position: absolute;
+  max-width: none;
+  width: var(--zoom, 105%);
+  height: auto;
+  left: var(--left, 4%);
+  top: var(--top, 5%);
+}
+[data-face="frog"] { --zoom: 194%; --left: -35%; --top: 4%; --glow: #897044 }
+[data-face="ghost"] { --zoom: 187%; --left: -37%; --top: -38%; --glow: #526735 }
+[data-face="stone"], [data-face="ember"] { --zoom: 218%; --left: -53%; --top: -23%; --glow: #b37236 }
+[data-face="lion"], [data-face="hardLion"] { --zoom: 203%; --left: -27%; --top: -17%; --glow: #9c3e50 }
+[data-face="crystal"] { --zoom: 158%; --left: -1%; --top: -3%; --glow: #477295 }
+[data-face="pink"], [data-face="chaos"] { --glow: #ae6183 }
+.sprite:is([data-face="hardLion"], [data-face="chaos"], [data-face="ember"])::after {
+  background: linear-gradient(135deg, transparent 78%, #ffbd65 79% 82%, #bf4b28 83%);
+  box-shadow: inset 0 0 0 1px #ffac6080;
 }
 .heroName .sprite {
   width: 34px;
@@ -1102,13 +1196,15 @@ hr {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  background: #ffffff09;
   flex: none;
+  pointer-events: none;
 }
-.emblem svg {
-  width: 21px;
-  height: 21px;
+.emblem img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 .filter {
   min-width: 0;
@@ -1345,7 +1441,7 @@ hr {
   background: var(--mint);
   color: #122b26;
 }
-.pick[aria-pressed='true'] .emblem svg {
+.pick[aria-pressed='true'] .emblem img {
   display: none;
 }
 .pick[aria-pressed='true'] .emblem:before {
@@ -1407,7 +1503,7 @@ hr {
   gap: 12px;
   min-width: 0;
 }
-#earnings .earnValue > svg {
+#earnings .earnValue > img {
   width: 32px;
   height: 32px;
 }
@@ -1457,15 +1553,16 @@ hr {
   color: #ffdb83;
   background: transparent;
 }
-.rewardButton svg {
+.rewardButton img:not([hidden]) + svg { display: none; }
+.rewardButton :is(img, svg) {
   width: 17px;
   height: 17px;
   opacity: 0.62;
   filter: grayscale(1);
 }
-.rewardButton.recorded svg,
-.rewardButton:hover svg,
-.rewardButton:focus-visible svg {
+.rewardButton.recorded :is(img, svg),
+.rewardButton:hover :is(img, svg),
+.rewardButton:focus-visible :is(img, svg) {
   opacity: 1;
   filter: none;
 }
@@ -1615,7 +1712,7 @@ hr {
   #earnings .earnValue {
     gap: 9px;
   }
-  #earnings .earnValue > svg {
+  #earnings .earnValue > img {
     width: 25px;
     height: 25px;
   }
@@ -1636,7 +1733,7 @@ hr {
     width: 34px;
     height: 44px;
   }
-  .listRaid .rewardButton svg {
+  .listRaid .rewardButton :is(img, svg) {
     width: 19px;
     height: 19px;
   }

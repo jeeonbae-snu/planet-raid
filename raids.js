@@ -12,7 +12,7 @@ const BOSSES = {
     arms: 90,
   },
   반레온: { short: '반레온', icon: 'lion', color: '#ff869d' },
-  '하드 반레온': { short: '하반', icon: 'lion', color: '#ff9c79', defense: 80 },
+  '하드 반레온': { short: '하반', icon: 'hardLion', color: '#ff9c79', defense: 80 },
   핑크빈: { short: '핑크빈', icon: 'pink', color: '#f49ed6' },
   '카오스 핑크빈': { short: '카핑', icon: 'chaos', color: '#ff80ba', defense: 90 },
   카텔: { short: '카텔', name: '카오스 혼테일', icon: 'crystal', color: '#7bc9ff', defense: 80 },

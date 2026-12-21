@@ -604,7 +604,7 @@ function createCombatPage(root, dps) {
     </div>` : '';
     const reset = `<button type="button" id="wpReset">${undo ? '되돌리기' : '직업 예시 불러오기'}</button>`;
     const character = `     <section class="wpBox">
-      <div class="wpRow"><h3>${jobBadge(s.job)}캐릭터 스펙</h3>${dps ? '' : reset}</div>
+      <div class="wpRow"><h3>${Artwork.picture('operator')}캐릭터 스펙</h3>${dps ? '' : reset}</div>
       ${dps ? '' : '<div class="dpsJob">' + jobField + '</div>'}
       ${comparisonSkill}
       ${swordField()}<p class="wpNote" id="wpSword" ${s.hand ? '' : 'hidden'}></p>
@@ -615,7 +615,7 @@ function createCombatPage(root, dps) {
       ${shieldPanel}${dragonPanel}
       <p class="wpNote" id="wpStatBasis"></p>
       <div class="wpRule"></div>
-      <div class="wpRow"><h3>${icon('weapon')}무기 설정</h3><span id="wpTotal"></span></div>
+      <div class="wpRow"><h3>${Artwork.gear(s.job, s.hand)}무기 설정</h3><span id="wpTotal"></span></div>
       <div class="wpPair">${field('무기 레벨', 'level', 1, 300, 1)}${field(P.ammoName(s.job) ? '무기 합공 (' + P.ammoName(s.job) + ' 포함)' : '무기 ' + pow, 'weapon', 1, 99999)}</div>
       <p class="wpNote">무기 잠재를 제외한 ${P.ammoName(s.job) ? '합공' : pow}만 입력하세요.</p>
       ${s.job === '아란' ? '<div class="wpShort"><button type="button" data-board>보핑 예시 적용 · 95제 / 114</button></div>' : ''}
@@ -652,7 +652,7 @@ function createCombatPage(root, dps) {
      <div id="wpAbilities"></div></section>`;
     const skills = dps
       ? `     <section class="wpBox" aria-label="스킬 설정">
-  <div class="wpRow"><h3>${jobBadge(s.job)}스킬 설정</h3>${reset}</div>
+  <div class="wpRow"><h3>${Artwork.gear(s.job, s.hand)}스킬 설정</h3>${reset}</div>
   <div class="dpsJob">${jobField}</div><div id="wpPicker"></div>
   <div id="wpManual"></div>
   <p id="wpCycle"></p><div id="wpElements"></div>
@@ -720,7 +720,7 @@ function createCombatPage(root, dps) {
     <p class="wpNote">버프 전 공속을 입력하세요. 가장 빠른 공속은 2단계예요.</p></details>` : ''}
     </section>`;
     const buffs = `<section class="wpBox" aria-label="파티 버프">
-      <div class="wpRow"><h3>${icon('party')}파티 버프</h3><div class="wpShort"><button data-buff="all">전체 적용</button><button data-buff="off">해제</button></div></div>
+      <div class="wpRow"><h3>${Artwork.picture('potion')}파티 버프</h3><div class="wpShort"><button data-buff="all">전체 적용</button><button data-buff="off">해제</button></div></div>
       <div class="wpWorld"><span>보스 버프</span><b id="wpWin"></b></div>
       <div class="wpWins" role="group" aria-label="보스 버프">${Object.entries(P.victory)
         .map(
@@ -732,6 +732,7 @@ function createCombatPage(root, dps) {
             ' · 마력 +' +
             magic +
             '">' +
+            Artwork.sprite(id === 'horn' ? 'crystal' : id) +
             title +
             '</button>',
         )
@@ -781,7 +782,7 @@ function createCombatPage(root, dps) {
         <section class="wpBox wpCompare dpsResult" aria-label="주력기 DPS 결과">${summary}</section>
         <div class="wpStack dpsSpec">
           <section class="wpBox">
-            <div class="wpRow"><h3>${icon('weapon')}DPS 계산 조건</h3><button id="dpsImport">무기 잠재 탭에서 불러오기</button></div>
+            <div class="wpRow"><h3>${Artwork.gear(s.job, s.hand)}DPS 계산 조건</h3><button id="dpsImport">무기 잠재 탭에서 불러오기</button></div>
             <p class="wpNote">같은 직업의 스펙과 버프를 가져와요. 스킬 설정은 유지돼요.</p>
             <div class="wpRule"></div>${current}
           </section>${character}
@@ -806,7 +807,7 @@ function createCombatPage(root, dps) {
     </div>
    </div>`;
     root.innerHTML = `
-    <div class="wpHeader"><h2>${dps ? '주력기 DPS 계산기' : '무기 잠재 효율 계산기'}</h2><span id="wpStorage"></span></div>
+    <div class="wpHeader"><h2 class="mapleTitle">${Artwork.picture(dps ? 'pirate' : 'manji')}${dps ? '주력기 DPS 계산기' : '무기 잠재 효율 계산기'}</h2><span id="wpStorage"></span></div>
        <nav id="wpBosses" aria-label="대상 보스"></nav>
     ${dps ? '' : `<div id="wsApplied" class="wpRow" role="status" hidden>현재 설정에 반영했어요.<button type="button" data-ws-undo>반영 취소</button></div>`}
     ${layout}

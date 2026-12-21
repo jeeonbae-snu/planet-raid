@@ -1,189 +1,59 @@
-// 오리지널 16px 아이콘. 한 글자가 한 픽셀이고 점은 투명입니다.
-function jobBadge(job) {
-  const role = [
-    ['히어로', '팔라딘', '다크나이트', '소울마스터', '아란'],
-    ['아크메이지(불·독)', '아크메이지(썬·콜)', '비숍', '플레임위자드', '에반'],
-    ['보우마스터', '신궁', '윈드브레이커'],
-    ['섀도어', '나이트로드', '나이트워커'],
-    ['바이퍼', '캡틴', '스트라이커'],
-  ].findIndex((list) => list.includes(job));
-  const colors = ['#ffaf9b', '#aaaeff', '#83e6af', '#e399ff', '#ffd283'];
-  const paths = [
-    'M6 3h12v9l-2 4-4 3-4-3-2-4zm6 3v9m-3-6h6',
-    'm4 20 9-9m-6 0 6 6M15 3l1.7 4.3L21 9l-4.3 1.7L15 15l-1.7-4.3L9 9l4.3-1.7Z',
-    'M5 19 19 5m-6 0h6v6M5 4c10 2 13 5 15 15L5 4ZM4 15v5h5',
-    'M12 3v5l8 2-5 2-1 9-3-6-8-1 5-3zm0 8v2',
-    'M12 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6v11m-5-8h10M3 15l2 3 7 3 7-3 2-3M3 15h3m12 0h3',
-  ];
-  return (
-    '<span class="emblem" aria-hidden="true" style="--tone:' +
-    colors[role] +
-    '"><svg viewBox="0 0 24 24"><path d="' +
-    paths[role] +
-    '"/></svg></span>'
-  );
-}
+'use strict';
 const Artwork = (() => {
-  const faces = {
-    frog: [
-      '#213539 #49a768 #8bdf70 #e3ff99 #fffef5 #ffc39e',
-      '...111....111...',
-      '..13331..13331..',
-      '.13444311344431.',
-      '.14515533551541.',
-      '.14515533551541.',
-      '.13333344333331.',
-      '1334444444444331',
-      '1336633333336631',
-      '1233311111133321',
-      '.12234444444321.',
-      '..113555555531..',
-      '.123455555554321',
-      '1322344444443221',
-      '1112111111112111',
-      '..11........11..',
-    ],
-    ghost: [
-      '#25204e #866aca #b098f2 #ded5ff #fff7ff #ff90ca',
-      '.......44....4..',
-      '...4..4444..43..',
-      '...34355554443..',
-      '..345555555543..',
-      '.34555555555543.',
-      '.34555155515543.',
-      '.34555155515543.',
-      '.34566155516643.',
-      '3455555444555543',
-      '3455555555555543',
-      '2345555555555432',
-      '.34555555555543.',
-      '.34445544554443.',
-      '.34334433443343.',
-      '.33..33..33..33.',
-    ],
-    stone: [
-      '#37212a #864233 #c9763a #f1a047 #ffe586 #ff5931',
-      '..443......344..',
-      '.45232.44.23254.',
-      '.43524455442534.',
-      '..324322223423..',
-      '1432234554322341',
-      '1423343443433241',
-      '1421113223111241',
-      '1326551111556231',
-      '1322632442362231',
-      '.12223455432221.',
-      '.13532111123531.',
-      '.12342155124321.',
-      '..122162261221..',
-      '...1234444321...',
-      '....11111111....',
-    ],
-    lion: [
-      '#421e30 #933544 #dd4b48 #fa8e48 #ffce75 #fff5dd',
-      '..333..33..333..',
-      '.34553344335543.',
-      '.34224333342243.',
-      '..233445544332..',
-      '.23345555554332.',
-      '2334154554514332',
-      '2344511551154432',
-      '3345555115555433',
-      '3345566116655433',
-      '2334566116654332',
-      '.23345666654332.',
-      '.22334455443322.',
-      '..122334433221..',
-      '....12333321....',
-      '......1221......',
-    ],
-    pink: [
-      '#51234c #ae5484 #ff86b8 #ffacd3 #ffebf1 #ff678b',
-      '...4........4...',
-      '..454..44..454..',
-      '..345444444543..',
-      '.33445554444433.',
-      '.34444444444443.',
-      '3444144444414443',
-      '3444144444414443',
-      '3446664114666443',
-      '3444444444444443',
-      '.34444444444443.',
-      '.23444444444432.',
-      '..233444444332..',
-      '..244333333442..',
-      '...22......22...',
-    ],
-    chaos: [
-      '#3f1d51 #85346d #e7569a #ff9ac8 #ffe6fa #ffd966',
-      '..6....66....6..',
-      '..66..6666..66..',
-      '..666633336666..',
-      '...6666666666...',
-      '..233444444332..',
-      '.23455544444432.',
-      '.34444444444443.',
-      '1344114444114431',
-      '2344151441514432',
-      '2343344114433432',
-      '.23444433444432.',
-      '.22334444443322.',
-      '..122336633221..',
-      '..333216612333..',
-      '..1221....1221..',
-    ],
-    ember: [
-      '#441e31 #813d43 #c85f3e #ff9967 #ffed96 #fffec9',
-      '...3........3...',
-      '..343.3333.343..',
-      '.13433344333431.',
-      '.12344555544321.',
-      '1122211441122211',
-      '2334551221554332',
-      '1233661221663321',
-      '.12211244211221.',
-      '..134333333431..',
-      '.33211111111233.',
-      '.22225555552222.',
-      '..113333333311..',
-      '...1233443321...',
-      '.....111111.....',
-    ],
-    crystal: [
-      '#1b345a #3453b3 #488ee0 #75cbfd #9ef5ff #f4fffb',
-      '.......55.......',
-      '......5665......',
-      '...4.546645.4...',
-      '..454445544454..',
-      '.34534555543543.',
-      '.24433455433442.',
-      '.23331144113332.',
-      '.23341644614332.',
-      '..233116611332..',
-      '...2344554432...',
-      '....23455432....',
-      '.....234432.....',
-      '......2442......',
-      '.......33.......',
-    ],
+  const kms = 'https://maplestory.io/api/KMS/389/';
+  const portraits = {
+    frog: 6500012, // 두꺼비 영주 변신 후
+    ghost: 'https://www.maplezip.com/game-assets/monsters/yaoguai-dashi.png',
+    stone: 8800000, // 익스트림은 자쿰 본체를 사용
+    ember: 8800100,
+    lion: 8840000,
+    hardLion: 8840014,
+    pink: 8820001,
+    chaos: 8820101,
+    crystal: 8810102, // 카오스 혼테일 머리 A. 본체 ID의 아이콘은 투명함
   };
-  const cache = {};
+  // 공개 페이지에 표시하는 정적 썸네일만 허용한다.
+  const pictures = {
+    leaf: 'item/4001126', clock: 'item/4000114', gold: 'item/5200002',
+    coin: 'item/4001547', scissors: 'item/5520000', sword: 'item/1402046',
+    cube: 'item/5062000', potion: 'item/2000005', snail: 'mob/100000',
+    mushroom: 'mob/1210102', slime: 'mob/210100', yeti: 'mob/7130102', bean: 'mob/8820001',
+    manji: 'npc/1022002', delivery: 'npc/9010009', operator: 'npc/9010000',
+    warrior: 'npc/1022000', mage: 'npc/1032001', archer: 'npc/1012100',
+    thief: 'npc/1052001', pirate: 'npc/1090000',
+  };
+  function picture(name) {
+    return Object.hasOwn(pictures, name) ? thumbnail(kms + pictures[name] + '/icon') : '';
+  }
+  function gear(job, hand) {
+    if (typeof module === 'undefined' && typeof ScrollSim === 'undefined') return '';
+    const S = typeof module !== 'undefined' ? require('./scroll') : ScrollSim;
+    const { id } = S.equipmentInfo(S.nameOf({ job, hand }));
+    return `<i class="emblem" aria-hidden="true">${thumbnail(S.icon(id))}</i>`;
+  }
+  function scene(boss) {
+    if (boss && Object.hasOwn(portraits, boss)) return thumbnail(bossUrl(boss));
+    return ['snail', 'archer', 'mushroom', 'slime'].map(picture).join('');
+  }
+  function thumbnail(url) {
+    return `<img class="mapleImage" src="${url}" alt="" aria-hidden="true" draggable="false" referrerpolicy="no-referrer" decoding="async" loading="lazy">`;
+  }
+  function bossUrl(name) {
+    const id = portraits[name];
+    return typeof id === 'number' ? kms + 'mob/' + id + '/icon' : id;
+  }
   function sprite(name) {
-    if (cache[name]) return cache[name];
-    const [palette, ...rows] = faces[name];
-    const paths = palette.split(' ').map((color, i) => {
-      let d = '';
-      rows.forEach((row, y) =>
-        [...row].forEach((c, x) => {
-          if (+c === i + 1) d += 'M' + x + ' ' + y + 'h1v1h-1Z';
-        }),
-      );
-      return '<path fill="' + color + '" d="' + d + '"/>';
-    });
-    return (cache[name] =
-      '<svg class="sprite" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges">' +
-      paths.join('') +
-      '</svg>');
+    if (!Object.hasOwn(portraits, name)) return '';
+    const url = bossUrl(name);
+    return `<i class="sprite" data-face="${name}" aria-hidden="true">${thumbnail(url)}</i>`;
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('error', ({ target }) => {
+      if (!target.matches?.('img.mapleImage')) return;
+      // 외부 DB를 열 수 없어도 이름과 조작 버튼은 그대로 남긴다.
+      (target.closest('.sprite') || target).hidden = true;
+    }, true);
+    for (const el of document.querySelectorAll('[data-art]')) el.outerHTML = picture(el.dataset.art);
   }
 
   // 고정된 난수로 그리는 픽셀 풍경. 화면 크기에 따라 동일한 장면을 확대합니다.
@@ -298,5 +168,6 @@ const Artwork = (() => {
       if (rand() < 0.12 && (x < 372 || x > 489)) tree(x, y, 9 + rand() * 25, '#191c40');
     }
   }
-  return { sprite, landscape };
+  return { sprite, picture, gear, scene, landscape };
 })();
+if (typeof module !== 'undefined') module.exports = Artwork;

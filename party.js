@@ -120,14 +120,14 @@ const RaidTeams = (() => {
   function landing() {
     return `<div class="gLanding">
       <div class="gWelcome">
-        <div class="gBossLine">${['핑크빈', '두꺼비', '요괴', '반레온'].map(sprite).join('')}</div>
+        <div class="gPartyLine" aria-hidden="true">${['mage', 'warrior', 'archer', 'thief', 'pirate'].map(Artwork.picture).join('')}</div>
         <h2>공대원 스펙 관리</h2>
         <p>공대장이 스펙을 관리하고 공대원은 본인 스펙만 확인해요.</p>
         <div class="gButtons">${act('create', icon('add') + '공대 만들기', 'primary')}${act('join', '코드로 참여')}</div>
         ${accessNote()}
       </div>
       <aside class="gPanel gExample" aria-label="공대원 스펙 예시">
-        <div class="gRow"><h3>${icon('user')}별빛기사</h3>${chip('스펙 예시')}</div>
+        <div class="gRow"><h3>${Artwork.gear('팔라딘')}별빛기사</h3>${chip('스펙 예시')}</div>
         ${statCard({ job: '팔라딘', level: 185, bossAtk: '135,000', ignoreAtk: '112,000' })}
       </aside>
     </div>`;
@@ -164,14 +164,14 @@ const RaidTeams = (() => {
     }
     const { teams, members, isLeader: lead } = state;
     body.innerHTML = `<div class="gRow gHead">
-      <div class="gButtons">${icon('party')}<select id="gChoose" aria-label="공대 선택">${options(
+      <div class="gButtons">${Artwork.picture('yeti')}<select id="gChoose" aria-label="공대 선택">${options(
         teams.map((t) => t.id),
         teams.map((t) => t.title),
       )}</select>${chip(lead ? '공대장' : '공대원', lead ? 'gold' : '')}</div>
       <div class="gButtons">${act('join', '코드로 참여')}${act('create', icon('add') + '공대 만들기')}${lead ? act('setup', '공대 설정') : act('leave', '공대 탈퇴')}</div>
     </div>
     <div class="gSchedule gRow">
-      <div><strong>${state.group.plan ? h(bossLabel(state.group.plan.boss)) : '보스 미지정'}</strong>
+      <div><strong>${state.group.plan ? sprite(state.group.plan.boss) + h(bossLabel(state.group.plan.boss)) : '보스 미지정'}</strong>
       <span>${state.group.plan?.slot ? '매주 ' + DAYS[state.group.plan.slot.day] + '요일 · ' + Presets.title(state.group.plan.slot) : '비고정 일정'}</span>
       <small>${h([mine().characterType, mine().nick, mine().job].filter(Boolean).join(' · '))}</small></div>
       ${act('register', icon('add') + '내 시간표에 등록')}

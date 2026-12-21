@@ -16,6 +16,16 @@
   .mainTabs { grid-template-columns:repeat(3,1fr); gap:0 5px; overflow:visible }
   .mainTabs button { min-height:39px }
 }
+@media (max-width: 800px) {
+  .mainTabs button { gap: 5px; padding-inline: 0; }
+  .mainTabs img { width: 20px; height: 20px; }
+}
+@media (min-width: 541px) and (max-width: 705px) {
+  .mainTabs button { flex-direction: column; padding-block: 5px; gap: 3px; }
+}
+@media (max-width: 355px) {
+  .mainTabs img { width: 16px; height: 16px; }
+}
 .wsHead,
 .wsActions,
 .wsChecks,

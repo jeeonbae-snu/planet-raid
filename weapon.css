@@ -95,16 +95,16 @@
   margin: 18px 0;
 }
 #wpBosses button {
-  height: 68px;
-  gap: 12px;
+  height: 72px;
+  gap: clamp(6px, .75vw, 11px);
   background: #191b28;
   border: 1px solid var(--border);
   font-size: 1rem;
   padding: 0 5px;
 }
 #wpBosses .sprite {
-  width: 35px;
-  height: 35px;
+  width: 44px;
+  height: 44px;
   filter: drop-shadow(0 3px 4px #0003);
 }
 #wpBosses span {
@@ -157,6 +157,7 @@
   width: 21px;
   height: 21px;
 }
+.wpBox h3 > img,
 .wpBox .emblem {
   height: 26px;
   width: 26px;
@@ -495,8 +496,8 @@
     gap: 6px;
   }
   #wpBosses .sprite {
-    width: 25px;
-    height: 25px;
+    width: 33px;
+    height: 33px;
   }
   .wpNumbers > div {
     padding: 11px;
@@ -552,8 +553,8 @@
     height: 52px;
   }
   #wpBosses .sprite {
-    width: 23px;
-    height: 23px;
+    width: 34px;
+    height: 34px;
   }
   #wpBosses small {
     font-size: 0.76rem;
@@ -623,8 +624,8 @@
     gap: 3px;
   }
   #wpBosses .sprite {
-    width: 20px;
-    height: 20px;
+    width: 29px;
+    height: 29px;
   }
   :is(#weaponPage, #dpsPage) .wpFields label {
     font-size: 0.875rem;
@@ -671,9 +672,8 @@
   .wpLineTitle {
     flex-wrap: wrap;
   }
-  #wpBosses .sprite {
-    display: none;
-  }
+  #wpBosses button { font-size: .82rem; padding-inline: 2px }
+  #wpBosses .sprite { width: 25px; height: 25px }
   .wpNumbers {
     grid-template-columns: 1fr;
   }
@@ -691,6 +691,10 @@
   color: #ffacd7;
   font-weight: 600;
 }
+.wpWins .sprite { width: 21px; height: 21px; }
+@media (max-width: 460px), (min-width: 961px) and (max-width: 1150px) {
+  .wpWins .sprite { display: none; }
+}
 .wpWins {
   display: flex;
   flex-wrap: wrap;
@@ -698,7 +702,8 @@
 }
 :is(#weaponPage, #dpsPage) .wpWins button {
   flex: auto;
-  padding: 0 7px;
+  gap: 5px;
+  padding: 0 6px;
 }
 :is(#weaponPage, #dpsPage) .wpWins button[aria-pressed='true'] {
   color: #ffb7da;
