@@ -16,7 +16,6 @@
   .mainTabs { grid-template-columns:repeat(3,1fr); gap:0 5px; overflow:visible }
   .mainTabs button { min-height:39px }
 }
-#wsNav,
 .wsHead,
 .wsActions,
 .wsChecks,
@@ -29,23 +28,98 @@
   align-items: center;
   gap: 10px;
 }
+#simPage.wsHome {
+  max-width: 1080px;
+  padding-top: clamp(26px, 6vh, 76px);
+}
 #wsNav {
-  margin: 0 0 13px;
-  border-bottom: 1px solid var(--border);
-  gap: 18px;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  margin: 18px 0;
+  gap: 12px;
 }
-#weaponPage #wsNav button {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--dim);
-  padding: 4px 8px 12px;
+#wsNav button {
+  --accent: #77edcf;
+  --tint: #173b39;
+  min-height: 56px;
+  gap: 12px;
+  background: var(--surface);
+  border-color: #363a50;
   font-size: 1rem;
-  border-bottom: 3px solid transparent;
 }
-#weaponPage #wsNav button:is([aria-pressed='true'], :hover) {
-  color: var(--mint);
-  border-bottom-color: var(--mint);
+#wsNav [data-mode="scroll"] { --accent: #ffcc80; --tint: #433022 }
+#wsNav [data-mode="ability"] { --accent: #c6afff; --tint: #352955 }
+#simPage #wsNav button:is([aria-pressed="true"], :hover, :focus-visible) {
+  color: var(--accent);
+  border-color: var(--accent);
+  background-color: var(--tint);
+}
+#wsNav .sprite { width: 24px; height: 24px }
+#wsNav small,
+#wsNav svg:not(.sprite) { display: none }
+.wsHome #wsNav button {
+  min-height: 210px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  justify-items: start;
+  gap: 24px 4px;
+  background: radial-gradient(ellipse at 8% 5%, var(--tint), transparent 71%), var(--surface);
+  border-radius: 16px;
+  padding: 28px;
+  white-space: normal;
+  text-align: left;
+}
+.wsHome #wsNav .sprite {
+  grid-column: 1/-1;
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 5px 4px #07081155);
+}
+.wsHome #wsNav svg:not(.sprite) { display: block; color: var(--accent) }
+.wsHome #wsNav b { font-size: 1.25rem }
+.wsHome #wsNav small {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.94rem;
+  font-weight: 500;
+  color: var(--light);
+}
+#simPage .wsCompare {
+  justify-content: space-between;
+  padding: 0;
+  font-size: .92rem;
+  color: var(--light);
+  border: none;
+  background: transparent;
+}
+.wsCompare span { font-size: 1.25rem; color: var(--mint) }
+.wsRoll { color: var(--light); font-size: .92rem; font-weight: 650 }
+.wsPresets { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px }
+#simPage .wsPresets button { padding-inline: 2px; min-height: 40px; white-space: normal; line-height: 1.2 }
+@media (max-width: 395px) {
+  #simPage .wsPresets button { font-size: .8rem }
+}
+@media (max-width: 860px) {
+  .wsHome #wsNav { grid-template-columns: 1fr }
+  .wsHome #wsNav button {
+    grid-template-columns: auto 1fr auto;
+    gap: 16px;
+    min-height: 112px;
+    padding: 18px;
+  }
+  .wsHome #wsNav .sprite { grid-column:auto; width:48px; height:48px }
+}
+@media (max-width: 560px) {
+  #wsNav { gap: 6px; margin: 14px 0 }
+  #wsNav button { min-height: 48px; gap: 6px; padding-inline: 2px; font-size: .92rem }
+  #wsNav .sprite { width: 20px; height: 20px }
+  .wsHome #wsNav { gap: 12px }
+  .wsHome #wsNav small { font-size: .88rem }
+}
+@media (max-width: 365px) {
+  .wsHome #wsNav button { padding: 14px; gap: 10px }
+  .wsHome #wsNav .sprite { width: 36px; height: 36px }
+  #simPage:not(.wsHome) #wsNav button { flex-direction: column; gap: 3px; padding-block: 6px }
 }
 .wsHead {
   margin: 0 0 14px;
@@ -53,7 +127,7 @@
   color: var(--light);
   font-size: 0.94rem;
 }
-#weaponPage .wsHead select {
+#simPage .wsHead select {
   width: auto;
   max-width: 55%;
 }
@@ -94,7 +168,7 @@
 .wsMetrics {
   flex-wrap: wrap;
 }
-#weaponPage .wsCheck {
+#simPage .wsCheck {
   display: inline-flex;
   align-items: center;
   cursor: pointer;
@@ -168,7 +242,7 @@
 .wsActions {
   gap: 6px;
 }
-#weaponPage #wsPanel :is(.wsPrimary, .wsApply) {
+#simPage #wsPanel :is(.wsPrimary, .wsApply) {
   background: var(--mint);
   color: #0b3026;
   border-color: transparent;
@@ -243,7 +317,7 @@
 .wsRecent h4 {
   margin-bottom: 5px !important;
 }
-#weaponPage .wsRecent > :is(button, div) {
+#simPage .wsRecent > :is(button, div) {
   display: flex;
   gap: 9px;
   align-items: center;
@@ -310,10 +384,10 @@
   display: grid;
   gap: 7px;
 }
-#weaponPage .wsOdds h4 {
+#simPage .wsOdds h4 {
   margin: 5px 0;
 }
-#weaponPage #wsPanel .wsRate {
+#simPage #wsPanel .wsRate {
   grid-template-columns: minmax(140px, 1.3fr) minmax(40px, 1fr) minmax(70px, auto);
   text-align: left;
   padding: 10px 12px;
@@ -321,7 +395,7 @@
   background: var(--head);
   font-size: 0.94rem;
 }
-#weaponPage #wsPanel .wsRate:is(:hover, [aria-pressed='true']) {
+#simPage #wsPanel .wsRate:is(:hover, [aria-pressed='true']) {
   background: #1a3434;
   border-color: var(--mint);
 }
@@ -366,13 +440,13 @@
   color: var(--light);
   overflow-wrap: anywhere;
 }
-#weaponPage .wsBase .wsEdit {
+#simPage .wsBase .wsEdit {
   color: var(--mint);
   border: none;
   background: transparent;
   padding: 0 4px;
 }
-#weaponPage #wsPanel .wsBest {
+#simPage #wsPanel .wsBest {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -395,7 +469,7 @@
 .wsDelta strong {
   white-space: nowrap;
 }
-#weaponPage #wsPanel .wsActions button {
+#simPage #wsPanel .wsActions button {
   padding: 0 3px !important;
 }
 #wsPanel :focus-visible,
@@ -452,7 +526,7 @@
     grid-column: 1/-1;
     grid-row: 2;
   }
-  #weaponPage #wsPanel .wsRate {
+  #simPage #wsPanel .wsRate {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 7px;
   }
@@ -482,14 +556,6 @@
     gap: 5px;
   }
 
-  #wsNav {
-    gap: 0;
-    justify-content: space-between;
-  }
-  #weaponPage #wsNav button {
-    padding: 3px 3px 10px;
-    font-size: 0.9rem;
-  }
   .wsGrid .wpBox {
     padding: 14px;
   }
@@ -504,7 +570,7 @@
   .wsMetrics div {
     flex-basis: 38%;
   }
-  #weaponPage .wsRecent button {
+  #simPage .wsRecent button {
     flex-wrap: wrap;
   }
   .wsRecent button span:nth-child(2) {

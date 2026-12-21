@@ -7,6 +7,13 @@ const Workshop = (() => {
   const ability = typeof module !== 'undefined' ? require('./ability-roll.js') : AbilitySim;
   const scroll = typeof module !== 'undefined' ? require('./scroll.js') : ScrollSim;
   const empty = (g) => [g, ...Array(2).fill(A.following[g][0])].map((grade) => ({ id: '', value: 0, grade }));
+  const modes = ['cube', 'scroll', 'ability'];
+  function route(query) {
+    const mode = query.get('sim');
+    if (modes.includes(mode)) return { mode };
+    if (query.has('cube')) return { mode: 'cube' };
+    return query.has('sim') && !query.has('weapon') ? {} : null;
+  }
   function start(mode, s, grade) {
     const x = { count: 0, meso: 0, price: 0, honor: 0, circles: 0, goal: '', records: [], pick: null };
     if (mode === 'scroll') return { ...scroll.start(s), target: s.weapon, prices: {} };
@@ -60,6 +67,14 @@ const Workshop = (() => {
     }
     x.prices[prev] = x.price;
     x.price = x.prices[key] ?? 0;
+  }
+  // 95를 입력하는 중간의 9 때문에 기존 수상한 큐브와 단가가 사라지지 않게 한다.
+  function setLevel(x, level, previous = x) {
+    if (x.count || !Number.isInteger(level) || level < 1 || level > 300)
+      throw RangeError('시작 전 무기 레벨을 확인하세요.');
+    x.level = level;
+    switchItem(x, level >= 85 && previous.suspicious ? 'odd' : 'miracle');
+    x.goal = supportsGoal(x, previous.goal) ? previous.goal : '';
   }
   // 현재 등급에서 승급할 수 있는 등급까지 포함한다. 잠근 줄은 새 목표에서 제외한다.
   function supportsGoal(x, key) {
@@ -148,6 +163,6 @@ const Workshop = (() => {
       records.reduce((best, r) => (!best || result(r.patch) >= result(best.patch) ? r : best), null);
     return gain;
   }
-  return { start, run, compare, supportsGoal, parsePrice, priceEdit, switchItem };
+  return { modes, route, start, run, compare, supportsGoal, parsePrice, priceEdit, switchItem, setLevel };
 })();
 if (typeof module !== 'undefined') module.exports = Workshop;

@@ -43,14 +43,14 @@
     flex: 1.07;
   }
 }
-:is(#weaponPage, #dpsPage) {
+:is(#weaponPage, #dpsPage, #simPage) {
   max-width: 1240px;
   letter-spacing: -0.025em;
   padding-bottom: 56px;
   --light: #c9d0e7;
   --iris: #b7a3ff;
 }
-:is(#weaponPage, #dpsPage) h2 {
+:is(#weaponPage, #dpsPage, #simPage) h2 {
   font-size: 1.45rem;
   letter-spacing: -0.04em;
 }
@@ -117,7 +117,7 @@
   color: var(--dim);
   font-weight: 500;
 }
-:is(#weaponPage, #dpsPage) button[aria-pressed='true'],
+:is(#weaponPage, #dpsPage, #simPage) button[aria-pressed='true'],
 #wpBosses button[aria-pressed='true'] {
   color: var(--mint);
   border-color: #5bcaa1;
@@ -147,7 +147,7 @@
   padding: 21px;
   min-width: 0;
 }
-:is(#weaponPage, #dpsPage) .wpBox button {
+:is(#weaponPage, #dpsPage, #simPage) .wpBox button {
   font-size: 0.875rem;
   padding: 0 11px;
   min-height: 34px;
@@ -175,7 +175,7 @@
 .wpNumbers {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-:is(#weaponPage, #dpsPage) :is(input:not([type='checkbox']), select) {
+:is(#weaponPage, #dpsPage, #simPage) :is(input:not([type='checkbox']), select) {
   width: 100%;
   min-width: 0;
   min-height: 40px;
@@ -183,16 +183,16 @@
   font-size: 1rem;
   padding-left: 11px;
 }
-:is(#weaponPage, #dpsPage) input[type='number'] {
+:is(#weaponPage, #dpsPage, #simPage) input[type='number'] {
   appearance: textfield;
 }
-:is(#weaponPage, #dpsPage) input::-webkit-inner-spin-button {
+:is(#weaponPage, #dpsPage, #simPage) input::-webkit-inner-spin-button {
   appearance: none;
 }
-:is(#weaponPage, #dpsPage) input:invalid {
+:is(#weaponPage, #dpsPage, #simPage) input:invalid {
   border-color: #ff98ad;
 }
-:is(#weaponPage, #dpsPage) label {
+:is(#weaponPage, #dpsPage, #simPage) label {
   display: grid;
   gap: 6px;
   color: var(--light);
@@ -220,7 +220,7 @@
   border-top: 1px solid var(--border);
   padding-top: 14px;
 }
-:is(#weaponPage, #dpsPage) summary {
+:is(#weaponPage, #dpsPage, #simPage) summary {
   cursor: pointer;
   font-size: 0.94rem;
   color: var(--light);
@@ -524,7 +524,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 15px;
   }
-  :is(#weaponPage, #dpsPage) {
+  :is(#weaponPage, #dpsPage, #simPage) {
     max-width: 740px;
   }
   .wpStack {
@@ -535,7 +535,7 @@
   }
 }
 @media (max-width: 620px) {
-  :is(#weaponPage, #dpsPage) h2 {
+  :is(#weaponPage, #dpsPage, #simPage) h2 {
     font-size: 1.29rem;
   }
   .wpBox {
@@ -599,7 +599,7 @@
   :is(#weaponPage, #dpsPage) #wpGradeCount {
     font-size: 0.9rem;
   }
-  :is(#weaponPage, #dpsPage) .wpBox button {
+  :is(#weaponPage, #dpsPage, #simPage) .wpBox button {
     padding-inline: 9px;
   }
   :is(#weaponPage, #dpsPage) .wpQuick button {
@@ -752,7 +752,7 @@
   color: var(--dim);
   font-size: 0.875rem;
 }
-:is(#weaponPage, #dpsPage) input:disabled {
+:is(#weaponPage, #dpsPage, #simPage) input:disabled {
   opacity: 0.6;
 }
 @media (min-width: 961px) {

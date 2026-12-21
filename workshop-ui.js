@@ -1,13 +1,43 @@
 'use strict';
-function createWorkshop(root, apply) {
+function createWorkshop(root, readProfile, openWeapon) {
   const P = Potential,
     A = Abilities,
     S = ScrollSim,
     h = escapeHtml;
-  const tabs = { compare: '잠재 비교', cube: '큐브', ability: '어빌리티', scroll: '주문서 작' };
-  let mode = 'compare';
-  let s, spec, defense, boss, panel, x, compare, signature;
+  const tools = {
+    cube: ['큐브', '무기 잠재 재설정과 등급 상승'],
+    scroll: ['주문서', '무기 강화와 목표 달성 확률'],
+    ability: ['어빌리티', '옵션 잠금과 명성치 계산'],
+  };
+  const panel = root.querySelector('#wsPanel');
+  const nav = root.querySelector('#wsNav');
   const sessions = new Map();
+  let mode, s, x, profile, comparison, sessionKey, beforeLevel;
+  nav.innerHTML = Workshop.modes.map((key) => {
+    const [name, description] = tools[key];
+    return `<button type="button" data-mode="${key}" aria-label="${name}" aria-controls="wsPanel">
+      ${Artwork.sprite(key)}<span><b>${name}</b><small>${description}</small></span>
+      <svg aria-hidden="true"><use href="#i-right"/></svg></button>`;
+  }).join('');
+  nav.addEventListener('click', (ev) => {
+    const key = ev.target.closest('button')?.dataset.mode;
+    if (key && key !== mode) open(key, s?.job);
+  });
+  panel.addEventListener('click', (ev) => {
+    const button = ev.target.closest('button[data-do]');
+    if (button) click(button);
+  });
+  panel.addEventListener('focusin', ({ target }) => {
+    if (target.dataset.num === 'level') beforeLevel = { suspicious: x.suspicious, goal: x.goal };
+  });
+  panel.addEventListener('input', (ev) => {
+    if (ev.target.dataset.num) input(ev.target, ev);
+  });
+  panel.addEventListener('change', (ev) => {
+    const el = ev.target;
+    if (el.dataset.choose === 'job') return open(mode, el.value);
+    if (el.dataset.tick || el.dataset.choose) input(el);
+  });
   const fmt = (n) => n.toLocaleString('ko-KR', { maximumFractionDigits: 3 });
   const btn = (action, label, disabled = false, cls = '') =>
     `<button type="button" class="${cls}" data-do="${action}" ${disabled ? 'disabled' : ''}>${label}</button>`;
@@ -58,75 +88,45 @@ function createWorkshop(root, apply) {
   const traits = () =>
     `${s.level}제${s.hand ? ' · ' + P.swords[s.hand].label : ''} · ${powerName()} ${fmt(s.weapon)} · ${P.jobs[s.job][0]} +${fmt(s.weaponStat)}`;
   const powerName = () => (P.jobs[s.job][0] === 'INT' ? '마력' : '합공');
-  function setMode(next) {
-    mode = Object.hasOwn(tabs, next) ? next : 'compare';
-    $('cubeTab').setAttribute('aria-pressed', mode === 'cube');
-    $('weaponTab').setAttribute('aria-pressed', mode !== 'cube');
+  function open(next, job) {
+    mode = Workshop.modes.includes(next) ? next : '';
     if (location.protocol !== 'file:')
-      history.replaceState(
-        null,
-        '',
-        location.pathname + '?weapon=1' + (mode === 'compare' ? '' : '&sim=' + mode),
-      );
-  }
-  function changeMode(next) {
-    setMode(next);
-    render();
-  }
-  function update(ctx) {
-    panel = root.querySelector('#wsPanel');
-    ({ s, spec, defense, boss } = ctx);
-    if (spec) {
-      const next = {
-        gear: JSON.stringify([s.job, s.level, s.hand, s.ammo]),
-        cube: JSON.stringify([s.grade, s.current]),
-        ability: JSON.stringify(s.ability),
-        scroll: JSON.stringify([s.weapon, s.weaponStat]),
-      };
-      for (const key of sessions.keys()) {
-        if (signature?.gear !== next.gear || signature?.[key] !== next[key]) sessions.delete(key);
-      }
-      signature = next;
-      compare = Workshop.compare(spec, defense);
-    }
-    render();
-  }
-  function render() {
-    const open = mode !== 'compare';
-    root.querySelector('.wpHeader h2').textContent =
-      mode === 'cube' ? '큐브 시뮬레이터' : '무기 잠재 효율 계산기';
-    root.querySelector('#wpStorage').hidden = open;
-    root.querySelector('#wpComparison').hidden = open;
-    panel.hidden = !open;
-    const nav = root.querySelector('#wsNav');
-    nav.innerHTML = Object.entries(tabs)
-      .map(
-        ([key, label]) =>
-          `<button type="button" data-mode="${key}" aria-pressed="${mode === key}">${label}</button>`,
-      )
-      .join('');
-    if (!open) {
+      history.replaceState(null, '', location.pathname + '?sim=' + (mode || '1'));
+    root.classList.toggle('wsHome', !mode);
+    for (const button of nav.querySelectorAll('button'))
+      button.setAttribute('aria-pressed', button.dataset.mode === mode);
+    panel.hidden = !mode;
+    if (!mode) {
       panel.replaceChildren();
       return;
     }
-    if (!spec) {
-      panel.innerHTML = `<p class="wpNote">잠재 비교에서 입력값을 확인하세요.</p>`;
-      return;
-    }
-    if (!sessions.has(mode)) sessions.set(mode, Workshop.start(mode, s));
-    x = sessions.get(mode);
-    const title = mode === 'cube' ? '무기 큐브' : mode === 'ability' ? '어빌리티 재설정' : '무기 주문서 작';
+    profile = readProfile(job);
+    s = profile.equipment;
+    comparison = null;
+    // 다른 도구·직업으로 이동해도 같은 세션에서 계속 연습할 수 있다.
+    sessionKey = s.job + '/' + mode;
+    const signature = JSON.stringify(
+      mode === 'cube' ? [s.level, s.grade, s.current] :
+      mode === 'ability' ? s.ability : [s.level, s.hand, s.ammo, s.weapon, s.weaponStat],
+    );
+    if (sessions.get(sessionKey)?.signature !== signature)
+      sessions.set(sessionKey, { signature, state: Workshop.start(mode, s) });
+    x = sessions.get(sessionKey).state;
+    render();
+  }
+  function render() {
+    const title = mode === 'cube' ? '무기 큐브' : mode === 'ability' ? '어빌리티 재설정' : '무기 주문서';
     panel.innerHTML = `<div class="wsHead">
-   <select data-wp="job" aria-label="시뮬레이션 직업">${jobOptions(true)}</select>
-   <span>${traits()}</span>
+   <select data-choose="job" aria-label="시뮬레이션 직업">${jobOptions(true)}</select>
+   ${mode === 'scroll' ? `<span>현재 무기 · ${traits()}</span>` : ''}
    ${btn('reset', '다시 시작', false, 'wsLink')}</div>
    <div class="wsGrid">
    <section class="wpBox wsControls"><h3>${title}</h3>${mode === 'scroll' ? scrollOptions() : rollOptions()}</section>
-   <section class="wpBox wsResults"><div class="wpRow"><h3>${mode === 'scroll' ? '작 결과' : x.pick ? '추첨 결과' : '현재 설정'}</h3><span class="wpNote">${h(boss)} · 방어율 ${fmt(defense)}%</span></div>
+   <section class="wpBox wsResults"><h3>${mode === 'scroll' ? '강화 결과' : x.pick ? '재설정 결과' : '현재 설정'}</h3>
    <div id="wsResult" aria-live="polite"></div>
    </section></div>
-   <p class="wpNote wsFoot">선택한 결과만 현재 설정에 저장합니다. 새로고침하면 연습 기록이 사라져요. ${mode === 'scroll' ? '' : `<a href="https://mapleplanet.io/guide/probability" target="_blank" rel="noopener">공식 확률표</a>`}</p>`;
-    panel.querySelector('[data-wp="job"]').value = s.job;
+   <p class="wpNote wsFoot">반영한 결과만 무기 잠재 탭에 저장돼요. 새로고침하면 연습 기록은 사라져요. ${mode === 'scroll' ? '' : `<a href="https://mapleplanet.io/guide/probability" target="_blank" rel="noopener">공식 확률표</a>`}</p>`;
+    panel.querySelector('[data-choose="job"]').value = s.job;
     result();
   }
   function probability(p) {
@@ -156,13 +156,13 @@ function createWorkshop(root, apply) {
       })
       .join('');
     return `<div class="wsOdds"><h4>다음 1회 등장 확률</h4>${rows}
-    <p class="wpNote">항목을 누르면 자동 중단 조건으로 설정돼요.${x.grade === 'R' && s.level >= 50 ? ' 보공은 유니크부터 나와요.' : ''}</p></div>`;
+    <p class="wpNote">항목을 누르면 자동 중단 조건으로 설정돼요.${x.grade === 'R' && x.level >= 50 ? ' 보공은 유니크부터 나와요.' : ''}</p></div>`;
   }
   function baseline() {
     const ab = mode === 'ability',
       rows = baseRows().filter(Boolean);
     return `<div class="wsBase"><b>${ab ? '현재 어빌리티' : '현재 잠재'}</b><span>${rows.length ? rows.map(rowText).join(' / ') : '옵션 없음'}</span>
-      <button type="button" class="wsEdit" data-mode="compare">설정 변경</button></div>`;
+      <button type="button" class="wsEdit" data-do="edit">무기 잠재로 이동</button></div>`;
   }
   function scrollChance(r, p) {
     if (!r.left)
@@ -178,21 +178,14 @@ function createWorkshop(root, apply) {
     return `<div class="wsChance"><div class="wpRow"><b>${p} ${fmt(x.target)} 이상 완성 확률</b><strong>${probability(chance)}</strong></div><div class="wsTrack"><i style="width:${chance * 100}%"></i></div>
      <p>${reason}</p>${x.breakRate && x.chance < 100 ? '<p>남은 횟수에 같은 주문서를 써서 파괴되지 않을 조건을 포함해요.</p>' : ''}</div>`;
   }
-  function rollOptions() {
-    const ab = mode === 'ability',
-      locked = x.locks?.filter(Boolean).length || 0;
-    const grade = select(
-      'grade',
-      x.count ? '현재 등급' : '시작 등급',
-      ab ? A.grades : { U: '유니크', E: '에픽', R: '레어' },
-      x.grade,
-      !!x.count,
-    );
-    const eligible = ['U', 'L'].includes(x.grade);
-    const up = ab ? !(x.circle || x.fixed || x.grade === 'L') : x.grade !== 'U';
+  function cubeOptions() {
+    return select('cube', '큐브 종류', { miracle: '미라클 큐브', ...(x.level >= 85 ? { odd: '수상한 큐브' } : {}) }, x.suspicious ? 'odd' : 'miracle');
+  }
+  function goalOptions() {
+    const ab = mode === 'ability';
     const goals = {
       '': '중단 없이 진행',
-      ...(up ? { up: '등급 상승' } : {}),
+      up: '등급 상승',
       ...(ab
         ? { boss: '보공', ignore: '방무', crit: '크리티컬 확률', atk: '공격력', magic: '마력', total: '총뎀' }
         : {
@@ -205,6 +198,20 @@ function createWorkshop(root, apply) {
     };
     for (const key of Object.keys(goals)) if (!Workshop.supportsGoal(x, key)) delete goals[key];
     if (!Object.hasOwn(goals, x.goal)) x.goal = '';
+    return select('goal', '자동 중단 조건', goals, x.goal);
+  }
+  function rollOptions() {
+    const ab = mode === 'ability',
+      locked = x.locks?.filter(Boolean).length || 0;
+    const grade = select(
+      'grade',
+      x.count ? '현재 등급' : '시작 등급',
+      ab ? A.grades : { U: '유니크', E: '에픽', R: '레어' },
+      x.grade,
+      !!x.count,
+    );
+    const eligible = ['U', 'L'].includes(x.grade);
+    const up = x.grade !== 'U';
     let settings;
     if (ab) {
       const cost = AbilitySim.cost(x.grade, x);
@@ -213,46 +220,54 @@ function createWorkshop(root, apply) {
       <p class="wpNote">${!eligible ? '유니크부터 등급과 옵션을 잠글 수 있어요.' : !x.fixed && !x.circle ? '등급 고정을 풀면 등급이 하락할 수 있어요.' : '등급 고정 중 · 최대 두 줄 잠금'}</p>
       <div class="wsCost">1회당 명성치 ${fmt(cost.honor)} · ${fmt(cost.meso)} 메소${x.circle ? ' · 서큘레이터 1개' : ''}</div>`;
     } else {
-      settings = `<div class="wsTwo">${grade}${select('cube', '큐브 종류', { miracle: '미라클 큐브', ...(s.level >= 85 ? { odd: '수상한 큐브' } : {}) }, x.suspicious ? 'odd' : 'miracle')}</div>
+      settings = `<div class="wsTwo">${num('level', '무기 레벨', 1, 300, !!x.count)}${grade}</div>
+      ${cubeOptions()}
       ${priceField('큐브 1개 가격 (메소)')}
       <div class="wsCost"><b>${up ? P.names[x.grade] + ' 등급 상승 확률 ' + probability(CubeSim.promotion[x.grade]) : '유니크 유지'}</b>
       <p>재설정 후 잠재와 같은 등급이 나올 확률</p>
       <div class="wsChances">${CubeSim.same.map((rate, i) => metric(i + 1 + '번째 줄', probability(rate))).join('')}</div></div>
-      ${s.level < 85 ? '<p class="wpNote">수상한 큐브는 85제부터 지원해요.</p>' : ''}`;
+      <p class="wpNote wsOddNote" ${x.level >= 85 ? 'hidden' : ''}>수상한 큐브는 85제부터 지원해요.</p>`;
     }
     return `<div class="wsForm">${settings}
-   ${select('goal', '자동 중단 조건', goals, x.goal)}
+   ${goalOptions()}
    <div class="wsActions">${btn('1', '1회', false, 'wsPrimary')}${btn(ab ? '10' : '3', ab ? '10회' : '3회')}${btn('100', '100회')}${btn('1000', '1,000회')}</div>
    <span class="wpNote" id="wsWarn" role="alert"></span></div>`;
+  }
+  function damage(patch, best) {
+    const toggle = `<button type="button" class="wsCompare" data-do="compare" aria-expanded="${!!comparison}">무기 잠재 기준 피해 비교 <span aria-hidden="true">${comparison ? '−' : '+'}</span></button>`;
+    if (!comparison) return toggle;
+    const { boss, defense, compare } = comparison;
+    return `${toggle}<div class="wsDelta"><span>${h(boss)} · 방어율 ${fmt(defense)}%</span>${gain(compare(patch))}</div>
+      ${best && x.pick !== best ? `<button class="wsBest" data-do="pick${best.no}"><span>최고 피해 보기 · ${fmt(best.no)}회차</span>${gain(compare(best.patch))}</button>` : ''}`;
   }
   function rollResult() {
     const ab = mode === 'ability';
     const summary = `<div class="wsMetrics">${metric('사용 횟수', fmt(x.count) + '회')}${costMetric(x.meso, x.unpriced)}${ab ? metric('명성치', fmt(x.honor)) + metric('서큘레이터', fmt(x.circles) + '개') : ''}</div>`;
+    const compatible = ab || x.level === s.level;
     if (!x.pick)
-      return `${baseline()}${drawRates()}${ab ? '<p class="wpNote">다음 1회의 등급 확률입니다. 비용은 추첨 전 등급을 기준으로 계산해요.</p>' : ''}`;
+      return `${compatible ? baseline() : ''}${drawRates()}${ab ? '<p class="wpNote">다음 1회 등급 확률 · 비용은 재설정 전 등급 기준</p>' : ''}`;
     const record = x.pick;
-    const delta = compare(record.patch);
     const last = x.records.at(-1);
     const picks = x.records.slice(-3).reverse();
-    const best = compare.best(x.records);
+    const best = comparison?.compare.best(x.records);
     if (best && !picks.includes(best)) picks.unshift(best);
     const options = picks
       .map(
         (r) =>
-          `<button data-do="pick${r.no}" aria-pressed="${record === r}"><span>${fmt(r.no)}회차${r === best ? ' · 최고' : ''}${r === last ? ' · 최근' : ''}</span><span>${r.rows.map(rowText).join(' / ')}</span>${gain(compare(r.patch))}</button>`,
+          `<button data-do="pick${r.no}" aria-pressed="${record === r}"><span>${fmt(r.no)}회차${r === best ? ' · 최고' : ''}${r === last ? ' · 최근' : ''}</span><span>${r.rows.map(rowText).join(' / ')}</span>${comparison ? gain(comparison.compare(r.patch)) : ''}</button>`,
       )
       .join('');
-    return `${baseline()}
-    <div class="wsDelta"><span>${fmt(record.no)}회차 · ${ab ? '' : record.item === 'odd' ? '수상한 · ' : '미라클 · '}현재 대비 피해</span>${gain(delta)}</div>
-    ${record !== best ? `<button class="wsBest" data-do="pick${best.no}"><span>최고 피해 보기 · ${fmt(best.no)}회차</span>${gain(compare(best.patch))}</button>` : ''}
+    return `<div class="wsRoll">${fmt(record.no)}회차 · ${ab ? '어빌리티' : record.item === 'odd' ? '수상한 큐브' : '미라클 큐브'}</div>
     <div class="wsLines">${record.rows.map((o) => line(o)).join('')}</div>
-    ${!ab && record.rows.some((o) => !o.id) ? '<p class="wpNote">수상한 큐브 전용 비전투 옵션은 잠재 비교에서 빈 줄로 옮겨요.</p>' : ''}
     ${x.unavailable ? '<p class="wpNote">승급으로 목표 옵션이 나오지 않아 중단했어요.</p>' : ''}
     ${x.stopped && record === last ? '<p class="wsHit">목표에 도달해 멈췄어요.</p>' : ''}
-    ${btn('apply', '선택한 결과를 현재 ' + (ab ? '어빌리티' : '잠재') + '에 반영', false, 'wsApply')}
     ${summary}
-    ${x.count > 1 ? `<div class="wsRecent"><h4>결과 선택 · 최근 ${fmt(x.records.length)}회 중 최고와 최근 ${Math.min(3, x.count)}회</h4>${options}</div>` : ''}
-    ${record !== last ? '<p class="wpNote">다음 추첨은 마지막 결과에서 이어집니다.</p>' : ''}
+    ${compatible ? `${baseline()}
+    ${!ab && record.rows.some((o) => !o.id) ? '<p class="wpNote">비전투 옵션은 무기 잠재에서 빈 줄로 옮겨요.</p>' : ''}
+    ${btn('apply', '선택한 결과를 현재 ' + (ab ? '어빌리티' : '잠재') + '에 반영', false, 'wsApply')}
+    ${damage(record.patch, best)}` : `<p class="wpNote">현재 무기(${s.level}제)와 레벨이 같을 때만 반영할 수 있어요.</p>`}
+    ${x.count > 1 ? `<div class="wsRecent"><h4>최근 ${Math.min(3, x.count)}회${best && x.records.length > 3 ? ' · ' + fmt(x.records.length) + '회 중 최고 포함' : ''}</h4>${options}</div>` : ''}
+    ${record !== last ? '<p class="wpNote">다음 재설정은 마지막 결과에서 이어집니다.</p>' : ''}
     <details class="wsMore"><summary>다음 1회 ${ab ? '등급' : '옵션'} 확률</summary>${drawRates()}</details>`;
   }
   function scrollOptions() {
@@ -264,9 +279,16 @@ function createWorkshop(root, apply) {
     <div class="wsTwo">${num('base', '노작 ' + p, s.ammo + 1, 99999, used, 'any')}${num('baseStat', '노작 ' + stat, 0, 9999, used, 'any')}</div>
     <p class="wpNote">직업별 노작 예시입니다. 실제 무기에 맞춰 수정하세요.${ammo ? ' ' + ammo + ' 포함.' : ''}</p>
     <div class="wsTwo">${num('slots', '강화 가능 횟수', 1, 30, used)}${num('target', '목표 ' + p, 1, 99999, false, 'any')}</div>
-    ${select('preset', '주문서 예시', Object.fromEntries([...S.presets.map((v) => [v + '%', v + '%' + ([30, 70].includes(v) ? ' · 저주' : '')]), ['custom', '직접 설정']]), x.custom ? 'custom' : x.chance + '%')}
-    <div class="wsTwo">${num('chance', '성공률 (%)', 0, 100, false, 'any')}${num('breakRate', '실패 시 파괴율 (%)', 0, 100, false, 'any')}
-    ${num('power', (stat === 'INT' ? '마력' : '공격력') + ' 증가', 0, 999)}${num('stat', stat + ' 증가', 0, 999)}</div>
+    <div class="wsPresets" role="group" aria-label="주문서 선택">
+      ${[...S.presets, 'custom'].map((v) => {
+        const on = x.custom ? v === 'custom' : v === x.chance;
+        const label = v === 'custom' ? '직접 입력' : v + '%' + ([30, 70].includes(v) ? ' 저주' : '');
+        return `<button type="button" data-do="preset-${v}" aria-pressed="${on}">${label}</button>`;
+      }).join('')}
+    </div>
+    ${x.custom ? `<div class="wsTwo">${num('chance', '성공률 (%)', 0, 100, false, 'any')}${num('breakRate', '실패 시 파괴율 (%)', 0, 100, false, 'any')}
+    ${num('power', (stat === 'INT' ? '마력' : '공격력') + ' 증가', 0, 999)}${num('stat', stat + ' 증가', 0, 999)}</div>`
+      : `<div class="wsCost">${stat === 'INT' ? '마력' : '공격력'} +${x.power}${x.stat ? ' · ' + stat + ' +' + x.stat : ''}${x.breakRate ? ' · 실패 시 파괴율 ' + x.breakRate + '%' : ''}</div>`}
     ${priceField('주문서 1장 가격 (메소)')}
     <div class="wsActions">${btn('once', '1장 사용', false, 'wsPrimary')}${btn('all', '남은 횟수 모두 사용')}</div>
     <span class="wpNote" id="wsWarn" role="alert"></span></div>`;
@@ -286,11 +308,11 @@ function createWorkshop(root, apply) {
      x.destroyed
        ? `<div class="wsEmpty"><h4 class="wpDown">무기 파괴</h4><p>현재 장비에는 변화가 없어요.</p>${btn('retry', '같은 조건으로 다시 시작')}</div>`
        : `
-    <div class="wsDelta"><span>${x.history.length ? '현재 대비 피해' : '노작 기준 피해 변화'}</span>${gain(compare(patch))}</div>
     <div class="wsStats">${metric(p, fmt(r.weapon) + ' (+' + fmt(r.weapon - x.base) + ')')}${metric(stat, fmt(r.weaponStat) + ' (+' + fmt(r.weaponStat - x.baseStat) + ')')}</div>
     ${scrollChance(r, p)}
     ${!r.left ? btn('retry', '같은 조건으로 다시 시작') : ''}
-    ${btn('apply', full ? '장비 입력 범위를 초과했어요' : '작 결과를 현재 무기에 반영', full || !x.history.length, 'wsApply')}`
+    ${btn('apply', full ? '장비 입력 범위를 초과했어요' : '작 결과를 현재 무기에 반영', full || !x.history.length, 'wsApply')}
+    ${!full && x.history.length ? damage(patch) : ''}`
    }
     ${
       x.history.length
@@ -317,12 +339,25 @@ function createWorkshop(root, apply) {
     panel.querySelector('#wsResult').innerHTML = bad ? '' : scroll ? scrollResult() : rollResult();
   }
   function updateSession(next) {
-    sessions.set(mode, next);
+    x = next;
+    sessions.get(sessionKey).state = x;
     render();
   }
   function click(button) {
-    const { mode: tab, do: action } = button.dataset;
-    if (tab) return changeMode(tab);
+    const action = button.dataset.do;
+    if (action === 'edit') return openWeapon(s.job);
+    if (action === 'compare') {
+      comparison = comparison ? null : profile.comparison();
+      result();
+      panel.querySelector('[data-do="compare"]').focus({ preventScroll: true });
+      return;
+    }
+    if (action.startsWith('preset-')) {
+      Workshop.switchItem(x, action.slice(7), s.job);
+      render();
+      panel.querySelector('[data-do="' + action + '"]').focus({ preventScroll: true });
+      return;
+    }
     if (action.startsWith('goal-')) {
       const key = action.slice(5);
       x.goal = x.goal === key ? '' : key;
@@ -332,23 +367,24 @@ function createWorkshop(root, apply) {
       return;
     }
     if (action === 'retry') return updateSession({ ...x, history: [], destroyed: false });
-    if (action === 'reset') return updateSession(Workshop.start(mode, s));
+    if (action === 'reset') {
+      comparison = null;
+      return updateSession(Workshop.start(mode, s));
+    }
     if (action === 'apply') {
+      if (mode === 'cube' && x.level !== s.level) return;
       let patch;
       if (mode === 'scroll') {
         if (x.destroyed || !x.history.length) return;
         const { weapon, weaponStat } = S.summary(x);
         patch = { weapon, weaponStat };
       } else patch = x.pick.patch;
-      changeMode('compare');
-      apply(structuredClone(patch));
-      root.querySelector('#wsApplied').scrollIntoView({ block: 'nearest' });
-      return;
+      return openWeapon(s.job, patch);
     }
     if (action.startsWith('pick')) {
       x.pick = x.records.find((r) => r.no === Number(action.slice(4)));
       result();
-      panel.querySelector('.wsDelta').scrollIntoView({ block: 'nearest' });
+      panel.querySelector('.wsRoll').scrollIntoView({ block: 'nearest' });
       return;
     }
     if (mode === 'scroll') return updateSession(S.apply(x, action === 'all'));
@@ -366,12 +402,14 @@ function createWorkshop(root, apply) {
         return;
       }
       if (el.validity.valid) {
-        if (['chance', 'power', 'stat', 'breakRate'].includes(key)) {
-          Workshop.switchItem(x, 'custom', s.job);
-          panel.querySelector('[data-num="price"]').value = x.price ? fmt(x.price) : '';
-          panel.querySelector('[data-choose="preset"]').value = 'custom';
-        }
-        x[key] = el.valueAsNumber;
+        if (key === 'level') {
+          Workshop.setLevel(x, el.valueAsNumber, beforeLevel);
+          const form = panel.querySelector('.wsForm');
+          form.querySelector('[data-choose="cube"]').parentElement.outerHTML = cubeOptions();
+          form.querySelector('[data-choose="goal"]').parentElement.outerHTML = goalOptions();
+          form.querySelector('[data-num="price"]').value = x.price ? fmt(x.price) : '';
+          form.querySelector('.wsOddNote').hidden = x.level >= 85;
+        } else x[key] = el.valueAsNumber;
       }
       result();
       return;
@@ -379,10 +417,10 @@ function createWorkshop(root, apply) {
     if (choose === 'grade') {
       const next = Workshop.start(mode, s, v);
       next.goal = x.goal;
-      if (mode === 'cube') Object.assign(next, { price: x.price, prices: x.prices, suspicious: x.suspicious });
+      if (mode === 'cube') Object.assign(next, { level: x.level, price: x.price, prices: x.prices, suspicious: x.suspicious });
       return updateSession(next);
     }
-    if (choose === 'cube' || choose === 'preset') Workshop.switchItem(x, v.replace('%', ''), s.job);
+    if (choose === 'cube') Workshop.switchItem(x, v, s.job);
     if (choose === 'goal') {
       x.goal = v;
       x.stopped = false;
@@ -398,5 +436,5 @@ function createWorkshop(root, apply) {
         .querySelector(choose ? '[data-choose="' + choose + '"]' : '[data-tick="' + tick + '"]')
         ?.focus({ preventScroll: true });
   }
-  return { update, click, input, setMode, render };
+  return { open };
 }

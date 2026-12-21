@@ -83,13 +83,6 @@ function createCombatPage(root, dps) {
     loaded = false,
     blocked = false,
     undo = null;
-  const workshop = dps ? null : createWorkshop(root, (patch) => {
-    undo = structuredClone(s);
-    Object.assign(s, patch);
-    resetFilters();
-    pageView();
-    $('wsApplied').hidden = false;
-  });
   function profile(job, data = saved, requireSaved = false) {
     const initial = P.sample(job);
     const fallback = requireSaved ? null : initial;
@@ -815,11 +808,9 @@ function createCombatPage(root, dps) {
     root.innerHTML = `
     <div class="wpHeader"><h2>${dps ? '주력기 DPS 계산기' : '무기 잠재 효율 계산기'}</h2><span id="wpStorage"></span></div>
        <nav id="wpBosses" aria-label="대상 보스"></nav>
-    ${dps ? '' : `<nav id="wsNav" aria-label="무기 잠재 메뉴"></nav>
-      <div id="wsPanel" hidden></div><div id="wpComparison">
-      <div id="wsApplied" class="wpRow" role="status" hidden>현재 설정에 반영했어요.<button type="button" data-ws-undo>반영 취소</button></div>`}
+    ${dps ? '' : `<div id="wsApplied" class="wpRow" role="status" hidden>현재 설정에 반영했어요.<button type="button" data-ws-undo>반영 취소</button></div>`}
     ${layout}
-    ${calculationGuide(magic)}${dps ? '' : '</div>'}`;
+    ${calculationGuide(magic)}`;
     for (const el of root.querySelectorAll('select[data-wp]')) el.value = get(s, el.dataset.wp);
     gearFields();
     if (dps) drawSkills();
@@ -1145,7 +1136,7 @@ function createCombatPage(root, dps) {
         fmt(parts + bless) +
         ' · ' +
         (isMage() ? '마력%는 INT와 장비에 적용' : '공%는 착용 장비에만 적용');
-    const bad = [...root.querySelectorAll('input[type=number]:not([data-num])')].find((x) => !x.validity.valid);
+    const bad = [...root.querySelectorAll('input[type=number]')].find((x) => !x.validity.valid);
     $('wpError').hidden = !bad && !invalidAmmo && !invalidGear;
     $('wpError').textContent = invalidGear
       ? '무기 제외 합계에 정여축 수치를 포함해 주세요.'
@@ -1162,10 +1153,7 @@ function createCombatPage(root, dps) {
           : '';
     for (const id of dps ? ['wpSummary'] : ['wpSummary', 'wpRank', 'wpPager', 'wpCounts', 'wpCount'])
       $(id).hidden = !!bad || invalidAmmo || invalidGear;
-    if (bad || invalidAmmo || invalidGear) {
-      workshop?.update({ s });
-      return;
-    }
+    if (bad || invalidAmmo || invalidGear) return;
     const magic = isMage(),
       a = lineList('current'),
       b = lineList('target'),
@@ -1182,7 +1170,6 @@ function createCombatPage(root, dps) {
     }
     const report = dps ? SkillDPS.report(s, d, a, { boss, phase2, holy }) : null;
     const A = report?.a ?? P.calculate(spec, d, a);
-    workshop?.update({ s, spec, defense: d, boss });
     const impact = SkillDPS.criticalGain(spec, d, a, { boss, phase2, holy }, A, dps);
     const critPanel = criticalView(spec, A, impact, report?.parts);
     const other = P.candidate(spec);
@@ -1467,7 +1454,7 @@ function createCombatPage(root, dps) {
     }
   }
   function edit() {
-    if (workshop) $('wsApplied').hidden = true;
+    if (!dps) $('wsApplied').hidden = true;
     undo = null;
     $('wpReset').textContent = '직업 예시 불러오기';
   }
@@ -1475,7 +1462,6 @@ function createCombatPage(root, dps) {
     const el = ev.target.closest('button');
     if (!el) return;
     const c = el.dataset;
-    if (c.mode || c.do) return workshop.click(el);
     if (c.phase) {
       if (c.phase === 'holy') holy = !holy;
       else phase2 = c.phase === 'two';
@@ -1658,7 +1644,6 @@ function createCombatPage(root, dps) {
   });
   root.addEventListener('input', (ev) => {
     const el = ev.target;
-    if (el.dataset.num) return workshop.input(el, ev);
     if (el.id === 'wpSearch') {
       term = el.value;
       filter();
@@ -1686,7 +1671,6 @@ function createCombatPage(root, dps) {
   });
   root.addEventListener('change', (ev) => {
     const el = ev.target;
-    if (el.dataset.tick || el.dataset.choose) return workshop.input(el);
     if (el.id === 'wpGradeCount') {
       gradeCount = el.value;
       filter();
@@ -1761,7 +1745,36 @@ function createCombatPage(root, dps) {
     if (k === 'buffs.other' && el.checked) $('wpEffects').open = true;
     refresh();
   });
+  function loadProfile() {
+    if (loaded) return;
+    loaded = true;
+    let job = preferredJob();
+    try {
+      const data = SkillDPS.read(localStorage, dps);
+      if (data?.saved && JOBS.includes(data.job)) {
+        saved = data.saved;
+        job = data.job;
+        if (targets.includes(data.boss)) boss = data.boss;
+        arms = !!data.arms && !!BOSSES[boss].arms;
+        phase2 = !!data.phase2;
+        holy = data.holy !== false;
+      }
+    } catch {}
+    s = profile(job);
+  }
   return {
+    // 시뮬에서는 장비 사본만 읽는다. 계산기 렌더링과 자동 저장은 반영할 때만 실행한다.
+    workshopProfile(job) {
+      loadProfile();
+      const equipment = profile(job || s.job);
+      return {
+        equipment,
+        comparison() {
+          const spec = SkillDPS.weaponSpec(equipment, { boss, phase2, holy });
+          return { boss, defense: defense(), compare: Workshop.compare(spec, defense()) };
+        },
+      };
+    },
     getDps(job) {
       if (!dps) return null;
       try {
@@ -1769,28 +1782,19 @@ function createCombatPage(root, dps) {
         return data?.[job] ? profile(job, data, true) : null;
       } catch { return null; }
     },
-    open(mode) {
-      workshop?.setMode(mode);
-      if (loaded) {
-        if (!root.firstChild) pageView();
-        else workshop?.render();
-        return;
+    open({ job, patch } = {}) {
+      loadProfile();
+      if (!dps && job) {
+        s = profile(job);
+        undo = patch ? structuredClone(s) : null;
+        if (patch) Object.assign(s, structuredClone(patch));
+        resetFilters();
       }
-      loaded = true;
-      let job = preferredJob();
-      try {
-        const data = SkillDPS.read(localStorage, dps);
-        if (data?.saved && JOBS.includes(data.job)) {
-          saved = data.saved;
-          job = data.job;
-          if (targets.includes(data.boss)) boss = data.boss;
-          arms = !!data.arms && !!BOSSES[boss].arms;
-          phase2 = !!data.phase2;
-          holy = data.holy !== false;
-        }
-      } catch {}
-      s = profile(job);
-      pageView();
+      if (!root.firstChild || job) pageView();
+      if (!dps && patch) {
+        $('wsApplied').hidden = false;
+        $('wsApplied').scrollIntoView({ block: 'nearest' });
+      }
     },
   };
 }
@@ -1802,10 +1806,11 @@ const CombatUI = (() => {
   };
   return {
     getDps: job => views.dps.getDps(job),
-    open(page, mode) {
+    workshopProfile: job => views.weapon.workshopProfile(job),
+    open(page, options) {
       const other = page === 'dps' ? 'weapon' : 'dps';
       $(other + 'Page').replaceChildren();
-      views[page].open(mode);
+      views[page].open(options);
     },
   };
 })();

@@ -19,9 +19,11 @@ const RaidTeams = (() => {
   let state = null,
     busy = false,
     team = '';
-  const pages = ['personal', 'party', 'split', 'weapon', 'dps'];
-  function selectPage(page, mode = 'compare') {
-    $('cubeTab').setAttribute('aria-pressed', 'false');
+  const pages = ['personal', 'party', 'split', 'weapon', 'sim', 'dps'];
+  const workshop = createWorkshop($('simPage'), CombatUI.workshopProfile, (job, patch) =>
+    selectPage('weapon', { job, patch }),
+  );
+  function selectPage(page, options = {}) {
     for (const id of pages) {
       $(id + 'Tab').setAttribute('aria-pressed', id === page);
       $(id + 'Page').hidden = id !== page;
@@ -29,10 +31,11 @@ const RaidTeams = (() => {
     $('personalTools').hidden = page !== 'personal';
     const show = page === 'party';
     document.body.classList.toggle('inParty', show);
-    if (location.protocol !== 'file:')
+    if (page === 'sim') workshop.open(options.mode);
+    else if (location.protocol !== 'file:')
       history.replaceState(null, '', location.pathname + (page === 'personal' ? '' : '?' + page + '=1'));
     if (page === 'split') Calculator.open();
-    if (page === 'weapon' || page === 'dps') CombatUI.open(page, mode);
+    if (page === 'weapon' || page === 'dps') CombatUI.open(page, options);
     if (show) {
       if (!state) {
         body.innerHTML = '<p class="gLoading">공대 정보를 불러오는 중…</p>';
@@ -41,7 +44,6 @@ const RaidTeams = (() => {
     }
   }
   for (const page of pages) $(page + 'Tab').onclick = () => selectPage(page);
-  $('cubeTab').onclick = () => selectPage('weapon', 'cube');
   const post = RaidAccess.party;
   async function load(action, payload = {}, success = '', quiet = false, registerAfter = false) {
     if (busy) return;
@@ -527,8 +529,10 @@ const RaidTeams = (() => {
   modal.addEventListener('click', handle);
   const query = new URLSearchParams(location.search);
   const openPage = pages.find((id) => query.has(id));
-  if (openPage) selectPage(openPage, query.get('sim'));
-  else if (query.has('cube')) selectPage('weapon', 'cube');
+  // 예전 ?cube=1, ?weapon=1&sim=... 링크도 독립 시뮬 화면으로 연결한다.
+  const simulation = Workshop.route(query);
+  if (simulation) selectPage('sim', simulation);
+  else if (openPage) selectPage(openPage);
   function refresh() {
     if (!document.hidden && !main.hidden && !modal.open && state?.team && !busy) load('view', {}, '', true);
   }
